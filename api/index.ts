@@ -2,38 +2,29 @@
  * Vercel serverless entry point. Every /api/* request is rewritten here
  * (see vercel.json) and served by the same Express app as local dev.
  *
- * The app is built once per warm lambda and reused across invocations;
- * initDb() is idempotent (CREATE TABLE IF NOT EXISTS + cached state), so
- * concurrent cold starts are safe.
+ * Follows the officially documented Express-on-Vercel pattern: export the
+ * app itself. The DB/feed init runs once at cold start via top-level await
+ * (safe: package.json is ESM) and must never throw — if Neon is unreachable
+ * buildApp() falls back to its in-memory store internally, and even a total
+ * init failure yields a handler that answers instead of crashing the lambda.
  */
-import type { Express } from 'express';
+import express, { Express } from 'express';
 import { buildApp } from '../server/app';
 
-// Warm-instance singleton: one build per lambda container.
-let appPromise: Promise<Express> | null = null;
+let app: Express;
 
-function getApp(): Promise<Express> {
-  if (!appPromise) {
-    appPromise = buildApp().catch((err) => {
-      appPromise = null; // allow the next invocation to retry the build
-      throw err;
+try {
+  app = await buildApp();
+} catch (err) {
+  console.error('[api] app init failed — serving degraded handler:', err);
+  app = express();
+  app.use(express.json({ limit: '300kb' }));
+  app.use('/api', (_req, res) => {
+    res.status(503).json({
+      error: 'Server still initializing — retry in a moment.',
+      detail: err instanceof Error ? err.message : String(err),
     });
-  }
-  return appPromise;
+  });
 }
 
-export default async function handler(
-  req: Parameters<Express>[0],
-  res: Parameters<Express>[1]
-): Promise<void> {
-  try {
-    const app = await getApp();
-    app(req, res);
-  } catch (err) {
-    console.error('[api] request failed:', err);
-    if (!res.headersSent) {
-      res.status(500).json({ error: 'Server error — check deployment logs.' });
-    }
-    res.end();
-  }
-}
+export default app;
