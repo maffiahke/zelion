@@ -211,8 +211,8 @@ export function saveAdminCreds(creds: AdminData['admin']): void {
 }
 
 // ---- Server-side payment credentials (Daraja / NowPayments) ----
-// Stored in the DB (zfx_meta 'payment_creds'), never sent raw to clients.
-// Each field falls back to its environment variable when not admin-configured.
+// Stored in the DB (zfx_meta 'payment_creds') and configured ONLY via the
+// admin console — no env fallback. Secrets are never sent raw to clients.
 export interface PaymentCreds {
   daraja: {
     env?: 'sandbox' | 'production';
@@ -247,18 +247,18 @@ export function getPaymentCreds(): PaymentCreds {
   const c = credsState();
   return {
     daraja: {
-      env: c.daraja.env ?? (process.env.DARAJA_ENV?.trim().toLowerCase() === 'production' ? 'production' : 'sandbox'),
-      consumerKey: envOr(c.daraja.consumerKey, 'DARAJA_CONSUMER_KEY'),
-      consumerSecret: envOr(c.daraja.consumerSecret, 'DARAJA_CONSUMER_SECRET'),
-      passkey: envOr(c.daraja.passkey, 'DARAJA_PASSKEY'),
-      shortcodePaybill: envOr(c.daraja.shortcodePaybill, 'DARAJA_SHORTCODE_PAYBILL'),
-      shortcodeBuygoods: envOr(c.daraja.shortcodeBuygoods, 'DARAJA_SHORTCODE_BUYGOODS'),
-      callbackUrl: envOr(c.daraja.callbackUrl, 'DARAJA_CALLBACK_URL'),
+      env: c.daraja.env ?? 'sandbox',
+      consumerKey: c.daraja.consumerKey?.trim() || undefined,
+      consumerSecret: c.daraja.consumerSecret?.trim() || undefined,
+      passkey: c.daraja.passkey?.trim() || undefined,
+      shortcodePaybill: c.daraja.shortcodePaybill?.trim() || undefined,
+      shortcodeBuygoods: c.daraja.shortcodeBuygoods?.trim() || undefined,
+      callbackUrl: c.daraja.callbackUrl?.trim() || undefined,
     },
     nowpayments: {
-      apiKey: envOr(c.nowpayments.apiKey, 'NOWPAYMENTS_API_KEY'),
+      apiKey: c.nowpayments.apiKey?.trim() || undefined,
       baseUrl: c.nowpayments.baseUrl?.trim() || 'https://api.nowpayments.io/v1',
-      ipnCallbackUrl: envOr(c.nowpayments.ipnCallbackUrl, 'NOWPAYMENTS_IPN_CALLBACK_URL'),
+      ipnCallbackUrl: c.nowpayments.ipnCallbackUrl?.trim() || undefined,
     },
   };
 }

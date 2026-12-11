@@ -438,18 +438,18 @@ function getPaymentCreds() {
   const c = credsState();
   return {
     daraja: {
-      env: c.daraja.env ?? (process.env.DARAJA_ENV?.trim().toLowerCase() === "production" ? "production" : "sandbox"),
-      consumerKey: envOr(c.daraja.consumerKey, "DARAJA_CONSUMER_KEY"),
-      consumerSecret: envOr(c.daraja.consumerSecret, "DARAJA_CONSUMER_SECRET"),
-      passkey: envOr(c.daraja.passkey, "DARAJA_PASSKEY"),
-      shortcodePaybill: envOr(c.daraja.shortcodePaybill, "DARAJA_SHORTCODE_PAYBILL"),
-      shortcodeBuygoods: envOr(c.daraja.shortcodeBuygoods, "DARAJA_SHORTCODE_BUYGOODS"),
-      callbackUrl: envOr(c.daraja.callbackUrl, "DARAJA_CALLBACK_URL")
+      env: c.daraja.env ?? "sandbox",
+      consumerKey: c.daraja.consumerKey?.trim() || void 0,
+      consumerSecret: c.daraja.consumerSecret?.trim() || void 0,
+      passkey: c.daraja.passkey?.trim() || void 0,
+      shortcodePaybill: c.daraja.shortcodePaybill?.trim() || void 0,
+      shortcodeBuygoods: c.daraja.shortcodeBuygoods?.trim() || void 0,
+      callbackUrl: c.daraja.callbackUrl?.trim() || void 0
     },
     nowpayments: {
-      apiKey: envOr(c.nowpayments.apiKey, "NOWPAYMENTS_API_KEY"),
+      apiKey: c.nowpayments.apiKey?.trim() || void 0,
       baseUrl: c.nowpayments.baseUrl?.trim() || "https://api.nowpayments.io/v1",
-      ipnCallbackUrl: envOr(c.nowpayments.ipnCallbackUrl, "NOWPAYMENTS_IPN_CALLBACK_URL")
+      ipnCallbackUrl: c.nowpayments.ipnCallbackUrl?.trim() || void 0
     }
   };
 }
@@ -1613,6 +1613,10 @@ import { fileURLToPath } from "url";
 var __filename = fileURLToPath(import.meta.url);
 var __dirname = path.dirname(__filename);
 var cachedToken2 = null;
+function darajaCredsKey() {
+  const d = getPaymentCreds().daraja;
+  return `${getDarajaEnv()}:${d.consumerKey?.trim() || ""}`;
+}
 function getDarajaEnv() {
   return getPaymentCreds().daraja.env === "production" ? "production" : "sandbox";
 }
@@ -1683,13 +1687,16 @@ function resolveShortcodes() {
   };
 }
 async function getDarajaAccessToken() {
-  if (cachedToken2 && Date.now() < cachedToken2.expiresAt) {
-    return cachedToken2.token;
-  }
   const consumerKey = getPaymentCreds().daraja.consumerKey?.trim();
   const consumerSecret = getPaymentCreds().daraja.consumerSecret?.trim();
   if (!consumerKey || !consumerSecret) {
-    throw new Error("Missing DARAJA_CONSUMER_KEY or DARAJA_CONSUMER_SECRET");
+    throw new Error(
+      "M-Pesa is not configured \u2014 set the Daraja consumer key/secret in Admin \u2192 Payment Methods."
+    );
+  }
+  const credsKey = darajaCredsKey();
+  if (cachedToken2 && cachedToken2.credsKey === credsKey && Date.now() < cachedToken2.expiresAt) {
+    return cachedToken2.token;
   }
   const basic = Buffer.from(`${consumerKey}:${consumerSecret}`).toString("base64");
   const resp = await fetch(
@@ -1707,6 +1714,7 @@ async function getDarajaAccessToken() {
   }
   const ttlSec = Math.max(60, Number.parseInt(data.expires_in || "3599", 10) - 60);
   cachedToken2 = {
+    credsKey,
     token: data.access_token,
     expiresAt: Date.now() + ttlSec * 1e3
   };
@@ -1803,7 +1811,7 @@ async function buildApp(options = {}) {
       if (!consumerKey || !consumerSecret || !passkey || !codes || !callbackUrl) {
         res.status(503).json({
           missingCredentials: true,
-          error: "Safaricom Daraja M-Pesa Till credentials are not configured on the server yet. Set DARAJA_CONSUMER_KEY, DARAJA_CONSUMER_SECRET, DARAJA_PASSKEY, DARAJA_SHORTCODE_BUYGOODS, and DARAJA_CALLBACK_URL."
+          error: "M-Pesa deposits are not configured yet. An admin must set the Daraja consumer key, consumer secret, passkey, buy-goods shortcode, and callback URL in Admin \u2192 Payment Methods."
         });
         return;
       }

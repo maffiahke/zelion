@@ -22,7 +22,14 @@ export interface BuildAppOptions {
   static?: boolean;
 }
 
-let cachedToken: { token: string; expiresAt: number } | null = null;
+// Daraja access token cache, keyed by the credentials it was issued for —
+// saving new credentials in the admin console invalidates it immediately.
+let cachedToken: { credsKey: string; token: string; expiresAt: number } | null = null;
+
+function darajaCredsKey(): string {
+  const d = getPaymentCreds().daraja;
+  return `${getDarajaEnv()}:${d.consumerKey?.trim() || ''}`;
+}
 
 function getDarajaEnv(): 'sandbox' | 'production' {
   return getPaymentCreds().daraja.env === 'production' ? 'production' : 'sandbox';
@@ -118,14 +125,17 @@ function resolveShortcodes(): {
 }
 
 async function getDarajaAccessToken(): Promise<string> {
-  if (cachedToken && Date.now() < cachedToken.expiresAt) {
-    return cachedToken.token;
-  }
-
   const consumerKey = getPaymentCreds().daraja.consumerKey?.trim();
   const consumerSecret = getPaymentCreds().daraja.consumerSecret?.trim();
   if (!consumerKey || !consumerSecret) {
-    throw new Error('Missing DARAJA_CONSUMER_KEY or DARAJA_CONSUMER_SECRET');
+    throw new Error(
+      'M-Pesa is not configured — set the Daraja consumer key/secret in Admin → Payment Methods.'
+    );
+  }
+
+  const credsKey = darajaCredsKey();
+  if (cachedToken && cachedToken.credsKey === credsKey && Date.now() < cachedToken.expiresAt) {
+    return cachedToken.token;
   }
 
   const basic = Buffer.from(`${consumerKey}:${consumerSecret}`).toString('base64');
@@ -151,6 +161,7 @@ async function getDarajaAccessToken(): Promise<string> {
 
   const ttlSec = Math.max(60, Number.parseInt(data.expires_in || '3599', 10) - 60);
   cachedToken = {
+    credsKey,
     token: data.access_token,
     expiresAt: Date.now() + ttlSec * 1000,
   };
@@ -281,7 +292,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<Express> 
         res.status(503).json({
           missingCredentials: true,
           error:
-            'Safaricom Daraja M-Pesa Till credentials are not configured on the server yet. Set DARAJA_CONSUMER_KEY, DARAJA_CONSUMER_SECRET, DARAJA_PASSKEY, DARAJA_SHORTCODE_BUYGOODS, and DARAJA_CALLBACK_URL.',
+            'M-Pesa deposits are not configured yet. An admin must set the Daraja consumer key, consumer secret, passkey, buy-goods shortcode, and callback URL in Admin → Payment Methods.',
         });
         return;
       }
