@@ -6,8 +6,7 @@
   "scripts": {
     "dev": "tsx server.ts",
     "start": "node server.ts",
-    "build": "vite build && npm run build:admin && npm run build:api",
-    "build:admin": "cd admin && vite build --base=/admin/ --outDir=../dist/admin --emptyOutDir",
+    "build": "vite build && npm run build:api",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",

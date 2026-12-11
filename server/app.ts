@@ -473,20 +473,19 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<Express> 
   });
 
   if (options.dev) {
-    // Serve the admin console (built into dist/admin by `npm run build:admin`)
-    // under /admin, mirroring the Vercel routing. Without a build, fall back to
-    // redirecting to the admin dev server (`npm run dev` inside admin/).
-    const adminDist = path.resolve(__dirname, '..', 'dist', 'admin');
-    if (fs.existsSync(path.join(adminDist, 'index.html'))) {
-      app.use('/admin', express.static(adminDist));
-      app.get('/admin/*', (_req: Request, res: Response) => {
-        res.sendFile(path.join(adminDist, 'index.html'));
-      });
-    } else {
-      app.use('/admin', (_req, res) => {
-        res.redirect(process.env.ADMIN_DEV_URL || 'http://localhost:5174');
-      });
-    }
+    // The admin console is a second page (admin.html) in the same Vite
+    // project. Rewrite /admin* to it so Vite transforms and serves it live;
+    // this mirrors the /admin -> /admin.html rewrites in vercel.json.
+    // Mounted at root (no path prefix): a path-prefixed app.use() would let
+    // Express restore req.url after the layer, undoing the rewrite.
+    app.use((req: Request, _res: Response, next: Function) => {
+      // Page requests under /admin (no file extension) map to admin.html;
+      // /admin/src/* assets pass through to Vite untouched.
+      if (req.path.startsWith('/admin') && !path.extname(req.path)) {
+        req.url = '/admin.html';
+      }
+      next();
+    });
     const { createServer } = await import('vite');
     const vite = await createServer({
       server: { middlewareMode: true },
@@ -496,14 +495,15 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<Express> 
   } else if (options.static) {
     const distDir = path.resolve(__dirname, '..', 'dist');
     app.use(express.static(distDir));
-    // Admin console lives at dist/admin (single-deployment layout)
-    const adminDist = path.join(distDir, 'admin');
-    if (fs.existsSync(path.join(adminDist, 'index.html'))) {
-      app.use('/admin', express.static(adminDist));
-      app.get('/admin/*', (_req: Request, res: Response) => {
-        res.sendFile(path.join(adminDist, 'index.html'));
-      });
-    }
+    // Admin console page (admin.html) — same single-deployment layout as Vercel
+    app.get(['/admin', '/admin/*'], (_req: Request, res: Response) => {
+      const adminFile = path.join(distDir, 'admin.html');
+      if (fs.existsSync(adminFile)) {
+        res.sendFile(adminFile);
+      } else {
+        res.status(404).send('Admin build output not found');
+      }
+    });
     app.get('*', (_req: Request, res: Response) => {
       const indexFile = path.join(distDir, 'index.html');
       if (fs.existsSync(indexFile)) {

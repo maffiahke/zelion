@@ -15,11 +15,11 @@
     },
     {
       "source": "/admin",
-      "destination": "/admin/index.html"
+      "destination": "/admin.html"
     },
     {
       "source": "/admin/(.*)",
-      "destination": "/admin/index.html"
+      "destination": "/admin.html"
     },
     {
       "source": "/((?!api/|admin).*)",
