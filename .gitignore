@@ -7,8 +7,9 @@ coverage/
 .env*
 !.env.example
 
-# Local runtime data (server seeds defaults when absent)
-data/
+# Local runtime data (server seeds defaults when absent) — root only,
+# NOT src/data which holds the app's defaults/countries/adminSeed modules
+/data/
 
 # Gradle / Android Studio machine state
 .gradle/
