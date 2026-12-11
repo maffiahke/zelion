@@ -521,10 +521,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
               {depMethod === 'M-Pesa' && (
                 <div className="space-y-3">
-                  <div className="text-xs font-semibold text-[#10b981] bg-emerald-500/10 border border-emerald-500/25 rounded-lg px-3 py-2">
-                    All M-Pesa deposits disburse directly onto our Buy Goods Till Number
-                  </div>
-
                   <div>
                     <label className="text-xs font-semibold text-gray-600 dark:text-gray-300 block mb-1">
                       M-Pesa Phone Number
@@ -653,7 +649,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       depAbortRef.current?.abort();
                       depAbortRef.current = controller;
                       setDepBusy(true);
-                      setDepMsg(`Sending Safaricom M-Pesa Till STK Push to ${depPhone}…`);
+                      setDepMsg(`Sending Safaricom MPESA STK Push to ${depPhone}…`);
                       try {
                         const initRes = await initiateMpesaStk({
                           phone: depPhone,
@@ -667,8 +663,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           signal: controller.signal,
                         });
                         const label = confirmed.mpesaReceiptNumber
-                          ? `M-Pesa Till · ${confirmed.mpesaReceiptNumber}`
-                          : 'M-Pesa Till STK';
+                          ? `MPESA · ${confirmed.mpesaReceiptNumber}`
+                          : 'MPESA STK';
                         onDeposit(amt, previewDepBonus, label);
                         setDepMsg(
                           `Confirmed! KSh ${amt.toLocaleString()} credited${

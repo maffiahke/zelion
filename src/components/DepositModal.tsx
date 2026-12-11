@@ -79,7 +79,7 @@ export const DepositModal: React.FC<DepositModalProps> = ({
 
   const methodLabel =
     method === 'mpesa'
-      ? 'M-Pesa Till'
+      ? 'MPESA'
       : method === 'tigopesa'
         ? settings.tigopesa_name
         : method === 'airtel'
@@ -141,7 +141,7 @@ export const DepositModal: React.FC<DepositModalProps> = ({
       abortRef.current = controller;
 
       setStep('pending');
-      setCustomerMessage(`Sending Safaricom M-Pesa Till STK Push to ${phone}…`);
+      setCustomerMessage(`Sending Safaricom MPESA STK Push to ${phone}…`);
       try {
         const initRes = await initiateMpesaStk({
           phone,
@@ -194,7 +194,7 @@ export const DepositModal: React.FC<DepositModalProps> = ({
           <div>
             <h3 className="text-lg font-bold">Deposit Funds</h3>
             <p className="text-xs text-gray-500 dark:text-gray-400">
-              Top up via M-Pesa Till Number or Crypto
+              Top up via MPESA or Crypto
             </p>
           </div>
           <button
@@ -259,7 +259,7 @@ export const DepositModal: React.FC<DepositModalProps> = ({
           <div className="py-6 text-center space-y-3">
             <Loader2 className="w-10 h-10 text-[#10b981] animate-spin mx-auto" />
             <div className="text-sm font-bold">
-              {method === 'mpesa' ? 'M-Pesa Till STK Push Sent' : `Processing ${methodLabel}…`}
+              {method === 'mpesa' ? 'MPESA STK Push Sent' : `Processing ${methodLabel}…`}
             </div>
             <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
               {customerMessage ||
@@ -296,7 +296,7 @@ export const DepositModal: React.FC<DepositModalProps> = ({
             <div className="grid grid-cols-2 gap-1.5">
               {(
                 [
-                  { id: 'mpesa', label: 'M-Pesa Till' },
+                  { id: 'mpesa', label: 'MPESA' },
                   { id: 'crypto', label: 'Crypto (BTC / USDT)' },
                   { id: 'tigopesa', label: settings.tigopesa_name },
                   { id: 'airtel', label: settings.airtel_name },
@@ -354,9 +354,6 @@ export const DepositModal: React.FC<DepositModalProps> = ({
 
             {method === 'mpesa' && (
               <div className="space-y-2">
-                <div className="text-[11px] font-semibold text-[#10b981] bg-emerald-500/10 border border-emerald-500/25 rounded-lg px-3 py-1.5">
-                  All M-Pesa deposits disburse directly to our Buy Goods Till Number
-                </div>
                 <div>
                   <label className="text-xs font-semibold text-gray-600 dark:text-gray-300 block mb-1">
                     M-Pesa Phone Number
