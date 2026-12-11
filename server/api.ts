@@ -7,33 +7,44 @@ import { notifyWithdrawal } from './messages';
 import { resetFcmCache, verifyFcmCredentials } from './fcm';
 import { notifyUser, sendTestEmail } from './email';
 
-// ---- Simple bearer-token session store (memory, 12h TTL) ----
+// ---- Stateless bearer tokens (HMAC-signed, 12h TTL) ----
+// Serverless instances don't share memory, so a token issued by one instance
+// must be verifiable by every other instance — hence signed tokens instead of
+// an in-session Map.
 const TOKEN_TTL_MS = 12 * 60 * 60 * 1000;
-const tokens = new Map<string, number>();
+// Prefer an explicit secret; fall back to DATABASE_URL (stable across all
+// instances of a deployment, unknowable to outsiders).
+const TOKEN_SECRET =
+  process.env.ADMIN_SESSION_SECRET?.trim() ||
+  `zelionfx:${process.env.DATABASE_URL?.trim() || 'local-dev'}`;
 
-function issueToken(): string {
-  const token = crypto.randomBytes(24).toString('hex');
-  tokens.set(token, Date.now() + TOKEN_TTL_MS);
-  return token;
+function sign(payload: string): string {
+  return crypto.createHmac('sha256', TOKEN_SECRET).update(payload).digest('hex');
 }
 
-function pruneTokens(): void {
-  const now = Date.now();
-  for (const [t, exp] of tokens.entries()) {
-    if (exp < now) tokens.delete(t);
-  }
+function issueToken(): string {
+  const payload = `${Date.now() + TOKEN_TTL_MS}.${crypto.randomBytes(12).toString('hex')}`;
+  return `${payload}.${sign(payload)}`;
 }
 
 function authed(req: Request): boolean {
   const header = req.headers.authorization || '';
   const token = header.startsWith('Bearer ') ? header.slice(7) : '';
-  if (!token || !tokens.has(token)) return false;
-  const exp = tokens.get(token) as number;
-  if (exp < Date.now()) {
-    tokens.delete(token);
+  const parts = token.split('.');
+  if (parts.length !== 3) return false;
+  const [expStr, nonce, sig] = parts;
+  let sigBuf: Buffer;
+  try {
+    sigBuf = Buffer.from(sig, 'hex');
+  } catch {
     return false;
   }
-  return true;
+  const expected = Buffer.from(sign(`${expStr}.${nonce}`), 'hex');
+  if (sigBuf.length !== expected.length || !crypto.timingSafeEqual(sigBuf, expected)) {
+    return false;
+  }
+  const exp = Number(expStr);
+  return Number.isFinite(exp) && exp > Date.now();
 }
 
 function publicUser(u: AdminUserAccount): UserAccount & { status?: string } {
@@ -44,7 +55,6 @@ function publicUser(u: AdminUserAccount): UserAccount & { status?: string } {
 export function registerAdminRoutes(app: Express): void {
   // ---- Admin auth ----
   app.post('/api/admin/login', (req: Request, res: Response) => {
-    pruneTokens();
     const { username, password } = (req.body || {}) as { username?: string; password?: string };
     const creds = db.getAdminState().admin;
     if (

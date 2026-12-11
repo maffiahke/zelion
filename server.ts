@@ -5,6 +5,7 @@
  * On Vercel the same Express app is assembled by server/app.ts and served
  * through api/index.ts (see vercel.json). Nothing here runs on Vercel.
  */
+import 'dotenv/config';
 import { buildApp } from './server/app';
 
 async function main() {
@@ -18,6 +19,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error('Failed to start ZelionFX server:', err);
+  console.error('Failed to start ZelionFX server:', err instanceof Error ? err.message : err);
   process.exit(1);
 });

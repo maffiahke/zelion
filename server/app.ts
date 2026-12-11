@@ -7,7 +7,7 @@ import {
   MpesaStkSession,
   TillType,
   getPaymentCreds,
-  getStkSession,
+  lookupStkSession,
   mutateStkSession,
   putStkSession,
 } from './db';
@@ -223,8 +223,8 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<Express> 
   const { registerAdminRoutes } = await import('./api');
   const { registerMessagesRoutes } = await import('./messages');
   await initDb();
-  initStkSessions();
-  initFeedStore();
+  await initStkSessions();
+  await initFeedStore();
   registerAdminRoutes(app);
   registerMessagesRoutes(app);
 
@@ -374,7 +374,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<Express> 
   });
 
   // Safaricom Daraja STK Callback Webhook
-  app.post('/api/mpesa-callback', (req: Request, res: Response) => {
+  app.post('/api/mpesa-callback', async (req: Request, res: Response) => {
     try {
       const stkCallback = (req.body as {
         Body?: {
@@ -391,7 +391,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<Express> 
       })?.Body?.stkCallback;
 
       if (stkCallback?.CheckoutRequestID) {
-        const updated = mutateStkSession(stkCallback.CheckoutRequestID, (session) => {
+        const updated = await mutateStkSession(stkCallback.CheckoutRequestID, (session) => {
           if (
             session.status === 'pending' &&
             (!session.merchantRequestId ||
@@ -443,7 +443,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<Express> 
       return;
     }
 
-    const session = getStkSession(rawId);
+    const session = await lookupStkSession(rawId);
     if (!session) {
       res.status(404).json({ error: 'STK session not found or expired' });
       return;
@@ -451,13 +451,13 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<Express> 
 
     // If callback hasn't arrived yet and 4+ seconds passed since last Daraja query, check STK Query API
     if (session.status === 'pending' && Date.now() - session.lastQueriedAt >= 4000) {
-      mutateStkSession(rawId, (s) => {
+      await mutateStkSession(rawId, (s) => {
         s.lastQueriedAt = Date.now();
       });
       try {
         // queryDarajaStkStatus mutates the shared session object; persist its result
         await queryDarajaStkStatus(session);
-        mutateStkSession(rawId, () => undefined);
+        await mutateStkSession(rawId, () => undefined);
       } catch {
         // Keep pending on transient query errors
       }

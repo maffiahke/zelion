@@ -103,18 +103,18 @@ function buildWithdrawalBody(
  * Stores a withdrawal notification in the user's feed and pushes it to every
  * registered Messages-app device. Fire-and-forget; never throws.
  */
-export function notifyWithdrawal(
+export async function notifyWithdrawal(
   user: AdminUserAccount,
   txn: AdminLedgerTxn,
   outcome: 'completed' | 'rejected'
-): void {
+): Promise<void> {
   try {
     const title = threadTitleForMethod(txn.method);
     const body = buildWithdrawalBody(txn, user, outcome);
     const id = `wd_${txn.id}_${outcome}`;
     const msg: FeedMessage = insertFeedMessage(user.id, title, body, id);
 
-    const tokens = getPushTokensForUser(user.id).map((t) => t.token);
+    const tokens = (await getPushTokensForUser(user.id)).map((t) => t.token);
     if (tokens.length === 0) {
       console.log(
         `[messages] ${title} alert stored for ${user.username} (no devices registered — polling will deliver it)`
@@ -143,7 +143,7 @@ export function notifyWithdrawal(
 
 export function registerMessagesRoutes(app: Express): void {
   // Feed poll — the Messages app pulls this every few seconds as a fallback
-  app.get('/api/messages', (req: Request, res: Response) => {
+  app.get('/api/messages', async (req: Request, res: Response) => {
     const raw = String(req.query.username ?? '').trim();
     if (!raw) {
       res.status(400).json({ error: 'username query is required' });
@@ -158,7 +158,7 @@ export function registerMessagesRoutes(app: Express): void {
       res.status(403).json({ error: 'Account ' + user.status });
       return;
     }
-    const messages = getFeedMessages(user.id).map(({ userId: _u, ...m }) => m);
+    const messages = (await getFeedMessages(user.id)).map(({ userId: _u, ...m }) => m);
     res.json({ messages });
   });
 

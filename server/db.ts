@@ -1,18 +1,12 @@
 import { neon } from '@neondatabase/serverless';
-import fs from 'fs';
-import path from 'path';
 import { AdminData, AdminLedgerTxn, AdminUserAccount } from '../src/types/admin';
 import { PublicSettings, UserAccount } from '../src/types/market';
 import { buildAdminData, normalizeAdminData } from '../src/data/adminSeed';
 
-// Vercel lambdas have a read-only project filesystem — use /tmp for the
-// best-effort local fallback store there (Neon remains the source of truth).
-const DATA_DIR = process.env.VERCEL
-  ? path.join('/tmp', 'zfx-data')
-  : path.resolve(process.cwd(), 'data');
-const FILE_PATH = path.join(DATA_DIR, 'admin-db.json');
-const STK_FILE_PATH = path.join(DATA_DIR, 'mpesa-sessions.json');
-const FEED_FILE_PATH = path.join(DATA_DIR, 'feed-store.json');
+// All platform state (users, txns, settings, payment creds, M-Pesa STK
+// sessions, messages feed, push tokens) lives in Neon Postgres — the only
+// store. There is deliberately no file fallback: serverless filesystems are
+// read-only/ephemeral, and a silent fallback is what breaks saves in prod.
 
 export type TillType = 'paybill' | 'buygoods';
 export type StkStatus = 'pending' | 'completed' | 'failed';
@@ -41,47 +35,25 @@ export function isDbOnline(): boolean {
   return dbOnline;
 }
 
-function loadFileFallback(): void {
-  try {
-    if (fs.existsSync(FILE_PATH)) {
-      const raw = JSON.parse(fs.readFileSync(FILE_PATH, 'utf8'));
-      state = normalizeAdminData(raw);
-      const creds = (raw as { paymentCreds?: PaymentCreds }).paymentCreds;
-      if (creds) (state as AdminData & { paymentCreds?: PaymentCreds }).paymentCreds = creds;
-      const emailCfg = (raw as { emailConfig?: EmailConfig }).emailConfig;
-      if (emailCfg) (state as AdminData & { emailConfig?: EmailConfig }).emailConfig = emailCfg;
-      const fcmCfg = (raw as { fcmConfig?: FcmConfig }).fcmConfig;
-      if (fcmCfg) (state as AdminData & { fcmConfig?: FcmConfig }).fcmConfig = fcmCfg;
-      console.log(
-        `[db] File store loaded — ${state.users.length} users, ${state.txns.length} txns`
-      );
-    } else {
-      state = buildAdminData();
-      persistFile();
-      console.log('[db] File store seeded');
-    }
-  } catch {
-    console.error('[db] File store load failed, using in-memory defaults');
-    state = buildAdminData();
-  }
+function logPersistError(what: string, err: unknown): void {
+  console.error(
+    `[db] Neon persist failed (${what}):`,
+    err instanceof Error ? err.message : err
+  );
 }
 
-function persistFile(): void {
-  try {
-    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(FILE_PATH, JSON.stringify(state, null, 2));
-  } catch {
-    // best effort
-  }
+/** Non-null accessor — initDb() must have succeeded before any persist runs. */
+function db(): SqlClient {
+  if (!sql) throw new Error('[db] Neon not initialized — initDb() did not complete');
+  return sql;
 }
 
 async function persistUser(id: string): Promise<void> {
   const user = state.users.find((u) => u.id === id);
-  if (!sql || !dbOnline) return persistFile();
   if (!user) {
-    await sql`DELETE FROM zfx_users WHERE id = ${id}`;
+    await db()`DELETE FROM zfx_users WHERE id = ${id}`;
   } else {
-    await sql`
+    await db()`
       INSERT INTO zfx_users (id, v) VALUES (${id}, ${JSON.stringify(user)}::jsonb)
       ON CONFLICT (id) DO UPDATE SET v = ${JSON.stringify(user)}::jsonb
     `;
@@ -90,11 +62,10 @@ async function persistUser(id: string): Promise<void> {
 
 async function persistTxn(id: string): Promise<void> {
   const txn = state.txns.find((t) => t.id === id);
-  if (!sql || !dbOnline) return persistFile();
   if (!txn) {
-    await sql`DELETE FROM zfx_txns WHERE id = ${id}`;
+    await db()`DELETE FROM zfx_txns WHERE id = ${id}`;
   } else {
-    await sql`
+    await db()`
       INSERT INTO zfx_txns (id, v) VALUES (${id}, ${JSON.stringify(txn)}::jsonb)
       ON CONFLICT (id) DO UPDATE SET v = ${JSON.stringify(txn)}::jsonb
     `;
@@ -102,9 +73,8 @@ async function persistTxn(id: string): Promise<void> {
 }
 
 async function persistMeta(key: 'settings' | 'admin'): Promise<void> {
-  if (!sql || !dbOnline) return persistFile();
   const value = key === 'settings' ? state.settings : state.admin;
-  await sql`
+  await db()`
     INSERT INTO zfx_meta (k, v) VALUES (${key}, ${JSON.stringify(value)}::jsonb)
     ON CONFLICT (k) DO UPDATE SET v = ${JSON.stringify(value)}::jsonb
   `;
@@ -113,26 +83,27 @@ async function persistMeta(key: 'settings' | 'admin'): Promise<void> {
 export async function initDb(): Promise<void> {
   const url = process.env.DATABASE_URL?.trim();
   if (!url || url.includes('YOUR_NEON_CONNECTION_STRING')) {
-    loadFileFallback();
-    console.log('[db] DATABASE_URL not set — using local file store (data/admin-db.json)');
-    return;
+    throw new Error(
+      'DATABASE_URL is required — all platform data is stored in Neon Postgres. '
+      + 'Set it in .env (local) or in your Vercel project environment variables.'
+    );
   }
 
   try {
     sql = neon(url);
-    await sql`CREATE TABLE IF NOT EXISTS zfx_users (id TEXT PRIMARY KEY, v JSONB NOT NULL, created_at timestamptz DEFAULT now())`;
-    await sql`CREATE TABLE IF NOT EXISTS zfx_txns (id TEXT PRIMARY KEY, v JSONB NOT NULL, created_at timestamptz DEFAULT now())`;
-    await sql`CREATE TABLE IF NOT EXISTS zfx_meta (k TEXT PRIMARY KEY, v JSONB NOT NULL)`;
+    await db()`CREATE TABLE IF NOT EXISTS zfx_users (id TEXT PRIMARY KEY, v JSONB NOT NULL, created_at timestamptz DEFAULT now())`;
+    await db()`CREATE TABLE IF NOT EXISTS zfx_txns (id TEXT PRIMARY KEY, v JSONB NOT NULL, created_at timestamptz DEFAULT now())`;
+    await db()`CREATE TABLE IF NOT EXISTS zfx_meta (k TEXT PRIMARY KEY, v JSONB NOT NULL)`;
 
-    const userRows = (await sql`SELECT id, v FROM zfx_users ORDER BY created_at ASC`) as Array<{
+    const userRows = (await db()`SELECT id, v FROM zfx_users ORDER BY created_at ASC`) as Array<{
       id: string;
       v: AdminUserAccount;
     }>;
-    const txnRows = (await sql`SELECT id, v FROM zfx_txns ORDER BY created_at ASC`) as Array<{
+    const txnRows = (await db()`SELECT id, v FROM zfx_txns ORDER BY created_at ASC`) as Array<{
       id: string;
       v: AdminLedgerTxn;
     }>;
-    const metaRows = (await sql`SELECT k, v FROM zfx_meta`) as Array<{
+    const metaRows = (await db()`SELECT k, v FROM zfx_meta`) as Array<{
       k: string;
       v: unknown;
     }>;
@@ -166,13 +137,11 @@ export async function initDb(): Promise<void> {
     }
     dbOnline = true;
   } catch (err) {
-    console.error(
-      '[db] Neon connection failed — falling back to local file store:',
-      err instanceof Error ? err.message : err
-    );
     sql = null;
     dbOnline = false;
-    loadFileFallback();
+    throw err instanceof Error
+      ? err
+      : new Error('[db] Neon connection failed: ' + String(err));
   }
 }
 
@@ -188,7 +157,7 @@ export function upsertUser(user: UserAccount, status: AdminUserAccount['status']
   } else {
     state.users.unshift(entry);
   }
-  void persistUser(entry.id);
+  void persistUser(entry.id).catch((err) => logPersistError('user ' + entry.id, err));
   return state.users[Math.max(0, idx >= 0 ? idx : 0)];
 }
 
@@ -196,7 +165,7 @@ export function updateUser(id: string, patch: Partial<AdminUserAccount>): AdminU
   const idx = state.users.findIndex((u) => u.id === id);
   if (idx < 0) return null;
   state.users[idx] = { ...state.users[idx], ...patch };
-  void persistUser(id);
+  void persistUser(id).catch((err) => logPersistError('user ' + id, err));
   return state.users[idx];
 }
 
@@ -204,21 +173,17 @@ export function deleteUser(id: string): void {
   state.users = state.users.filter((u) => u.id !== id);
   const removedTxns = state.txns.filter((t) => t.userId === id);
   state.txns = state.txns.filter((t) => t.userId !== id);
-  if (sql && dbOnline) {
-    void (async () => {
-      await sql`DELETE FROM zfx_users WHERE id = ${id}`;
-      for (const t of removedTxns) {
-        await sql`DELETE FROM zfx_txns WHERE id = ${t.id}`;
-      }
-    })().catch(() => undefined);
-  }
-  persistFile();
+  void (async () => {
+    await db()`DELETE FROM zfx_users WHERE id = ${id}`;
+    for (const t of removedTxns) {
+      await db()`DELETE FROM zfx_txns WHERE id = ${t.id}`;
+    }
+  })().catch((err) => logPersistError('deleteUser', err));
 }
 
 export function insertTxn(txn: AdminLedgerTxn): void {
   state.txns = [txn, ...state.txns].slice(0, 500);
-  void persistTxn(txn.id);
-  if (!sql || !dbOnline) persistFile();
+  void persistTxn(txn.id).catch((err) => logPersistError('txn ' + txn.id, err));
 }
 
 export function updateTxnStatus(
@@ -231,21 +196,18 @@ export function updateTxnStatus(
   txn.status = status;
   txn.note = note ?? txn.note;
   txn.updatedAt = new Date().toISOString();
-  void persistTxn(id);
-  if (!sql || !dbOnline) persistFile();
+  void persistTxn(id).catch((err) => logPersistError('txn ' + id, err));
   return txn;
 }
 
 export function saveSettings(settings: PublicSettings): void {
   state.settings = settings;
-  void persistMeta('settings');
-  if (!sql || !dbOnline) persistFile();
+  void persistMeta('settings').catch((err) => logPersistError('settings', err));
 }
 
 export function saveAdminCreds(creds: AdminData['admin']): void {
   state.admin = creds;
-  void persistMeta('admin');
-  if (!sql || !dbOnline) persistFile();
+  void persistMeta('admin').catch((err) => logPersistError('admin creds', err));
 }
 
 // ---- Server-side payment credentials (Daraja / NowPayments) ----
@@ -306,22 +268,10 @@ export function savePaymentCreds(patch: { daraja?: Partial<PaymentCreds['daraja'
   c.daraja = { ...c.daraja, ...patch.daraja };
   c.nowpayments = { ...c.nowpayments, ...patch.nowpayments };
   void (async () => {
-    if (sql && dbOnline) {
-      const blob = JSON.stringify(c);
-      await sql`INSERT INTO zfx_meta (k, v) VALUES ('payment_creds', ${blob}::jsonb) ON CONFLICT (k) DO UPDATE SET v = ${blob}::jsonb`;
-    }
-  })().catch(() => undefined);
-  persistFileWithCreds();
+    const blob = JSON.stringify(c);
+    await db()`INSERT INTO zfx_meta (k, v) VALUES ('payment_creds', ${blob}::jsonb) ON CONFLICT (k) DO UPDATE SET v = ${blob}::jsonb`;
+  })().catch((err) => logPersistError('payment creds', err));
   return c;
-}
-
-function persistFileWithCreds(): void {
-  try {
-    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(FILE_PATH, JSON.stringify({ ...state, paymentCreds: credsState() }, null, 2));
-  } catch {
-    // best effort
-  }
 }
 
 function maskSecret(value: string | undefined): string | null {
@@ -429,20 +379,9 @@ export function saveEmailConfig(patch: Partial<EmailConfig>): EmailConfig {
   }
   if (patch.events) c.events = { ...c.events, ...patch.events };
   void (async () => {
-    if (sql && dbOnline) {
-      const blob = JSON.stringify(c);
-      await sql`INSERT INTO zfx_meta (k, v) VALUES ('email_config', ${blob}::jsonb) ON CONFLICT (k) DO UPDATE SET v = ${blob}::jsonb`;
-    }
-  })().catch(() => undefined);
-  try {
-    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(
-      FILE_PATH,
-      JSON.stringify({ ...state, paymentCreds: credsState(), emailConfig: c }, null, 2)
-    );
-  } catch {
-    // best effort
-  }
+    const blob = JSON.stringify(c);
+    await db()`INSERT INTO zfx_meta (k, v) VALUES ('email_config', ${blob}::jsonb) ON CONFLICT (k) DO UPDATE SET v = ${blob}::jsonb`;
+  })().catch((err) => logPersistError('email config', err));
   return c;
 }
 
@@ -511,20 +450,9 @@ export function saveFcmConfig(patch: { serviceAccountJson?: string | null }): { 
     }
   }
   void (async () => {
-    if (sql && dbOnline) {
-      const blob = JSON.stringify(c);
-      await sql`INSERT INTO zfx_meta (k, v) VALUES ('fcm_config', ${blob}::jsonb) ON CONFLICT (k) DO UPDATE SET v = ${blob}::jsonb`;
-    }
-  })().catch(() => undefined);
-  try {
-    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(
-      FILE_PATH,
-      JSON.stringify({ ...state, paymentCreds: credsState(), emailConfig: emailState(), fcmConfig: c }, null, 2)
-    );
-  } catch {
-    // best effort
-  }
+    const blob = JSON.stringify(c);
+    await db()`INSERT INTO zfx_meta (k, v) VALUES ('fcm_config', ${blob}::jsonb) ON CONFLICT (k) DO UPDATE SET v = ${blob}::jsonb`;
+  })().catch((err) => logPersistError('fcm config', err));
   return { ok: true };
 }
 
@@ -558,7 +486,10 @@ export function findUserById(id: string): AdminUserAccount | undefined {
   return state.users.find((u) => u.id === id);
 }
 
-// ---- M-Pesa STK Push sessions (survive server restarts via the DB) ----
+// ---- M-Pesa STK Push sessions (stored in Neon; hot-cached in memory) ----
+// Memory is only a cache: a callback or status poll may land on a different
+// serverless instance than the one that created the session, so lookups fall
+// through to Neon.
 const stkSessions = new Map<string, MpesaStkSession>();
 const STK_SESSION_TTL_MS = 30 * 60 * 1000;
 const MAX_STK_SESSIONS = 2000;
@@ -577,45 +508,28 @@ function pruneStkSessions(): void {
 
 async function persistStkSessions(): Promise<void> {
   const blob = JSON.stringify([...stkSessions.values()]);
-  if (sql && dbOnline) {
-    await sql`
-      INSERT INTO zfx_meta (k, v) VALUES ('stk_sessions', ${blob}::jsonb)
-      ON CONFLICT (k) DO UPDATE SET v = ${blob}::jsonb
-    `;
-    return;
-  }
-  try {
-    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(STK_FILE_PATH, blob);
-  } catch {
-    // best effort
+  await db()`
+    INSERT INTO zfx_meta (k, v) VALUES ('stk_sessions', ${blob}::jsonb)
+    ON CONFLICT (k) DO UPDATE SET v = ${blob}::jsonb
+  `;
+}
+
+async function loadStkSessionsFromDb(): Promise<void> {
+  const rows = (await db()`SELECT v FROM zfx_meta WHERE k = 'stk_sessions'`) as Array<{
+    v: MpesaStkSession[];
+  }>;
+  for (const s of rows[0]?.v || []) {
+    if (Date.now() - s.createdAt < STK_SESSION_TTL_MS) stkSessions.set(s.checkoutRequestId, s);
   }
 }
 
-export function initStkSessions(): void {
-  pruneStkSessions();
-  const load = (arr: MpesaStkSession[]) => {
-    for (const s of arr) {
-      if (Date.now() - s.createdAt < STK_SESSION_TTL_MS) stkSessions.set(s.checkoutRequestId, s);
-    }
-  };
-  if (sql && dbOnline) {
-    void (async () => {
-      const rows = (await sql`SELECT v FROM zfx_meta WHERE k = 'stk_sessions'`) as Array<{
-        v: MpesaStkSession[];
-      }>;
-      load(rows[0]?.v || []);
-      console.log(`[db] M-Pesa STK sessions restored: ${stkSessions.size}`);
-    })().catch(() => undefined);
-    return;
-  }
+export async function initStkSessions(): Promise<void> {
   try {
-    if (fs.existsSync(STK_FILE_PATH)) {
-      load(JSON.parse(fs.readFileSync(STK_FILE_PATH, 'utf8')));
-    }
+    await loadStkSessionsFromDb();
+    pruneStkSessions();
     console.log(`[db] M-Pesa STK sessions restored: ${stkSessions.size}`);
-  } catch {
-    // none persisted
+  } catch (err) {
+    console.error('[db] STK session restore failed:', err instanceof Error ? err.message : err);
   }
 }
 
@@ -624,21 +538,33 @@ export function getStkSession(id: string): MpesaStkSession | undefined {
   return stkSessions.get(id);
 }
 
-export function putStkSession(session: MpesaStkSession): void {
-  stkSessions.set(session.checkoutRequestId, session);
-  void persistStkSessions();
+/** Memory first, then Neon — safe across serverless instances. */
+export async function lookupStkSession(id: string): Promise<MpesaStkSession | undefined> {
+  const local = getStkSession(id);
+  if (local) return local;
+  try {
+    await loadStkSessionsFromDb();
+  } catch (err) {
+    console.error('[db] STK session lookup failed:', err instanceof Error ? err.message : err);
+  }
+  return getStkSession(id);
 }
 
-/** Apply mutations to a live session then persist it. */
-export function mutateStkSession(
+export function putStkSession(session: MpesaStkSession): void {
+  stkSessions.set(session.checkoutRequestId, session);
+  void persistStkSessions().catch((err) => logPersistError('stk sessions', err));
+}
+
+/** Apply mutations to a live session then persist it. Neon-backed lookup. */
+export async function mutateStkSession(
   id: string,
   fn: (session: MpesaStkSession) => void
-): MpesaStkSession | undefined {
-  pruneStkSessions();
+): Promise<MpesaStkSession | undefined> {
+  await lookupStkSession(id);
   const session = stkSessions.get(id);
   if (!session) return undefined;
   fn(session);
-  void persistStkSessions();
+  void persistStkSessions().catch((err) => logPersistError('stk sessions', err));
   return session;
 }
 
@@ -662,56 +588,27 @@ export interface PushToken {
 }
 
 const MAX_FEED_PER_USER = 200;
-const feedMessages = new Map<string, FeedMessage>(); // by message id
-const pushTokens = new Map<string, PushToken>(); // by FCM token
+const feedMessages = new Map<string, FeedMessage>(); // by message id (hot cache)
+const pushTokens = new Map<string, PushToken>(); // by FCM token (hot cache)
 
-function persistFeedFile(): void {
-  try {
-    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(
-      FEED_FILE_PATH,
-      JSON.stringify({ messages: [...feedMessages.values()], tokens: [...pushTokens.values()] }, null, 2)
-    );
-  } catch {
-    // best effort
-  }
+async function persistFeedMessage(msg: FeedMessage): Promise<void> {
+  await db()`
+    INSERT INTO zfx_feed (id, user_id, v) VALUES (${msg.id}, ${msg.userId}, ${JSON.stringify(msg)}::jsonb)
+    ON CONFLICT (id) DO UPDATE SET v = ${JSON.stringify(msg)}::jsonb
+  `;
 }
 
-function persistFeedMessage(msg: FeedMessage): void {
-  if (sql && dbOnline) {
-    void sql`
-      INSERT INTO zfx_feed (id, user_id, v) VALUES (${msg.id}, ${msg.userId}, ${JSON.stringify(msg)}::jsonb)
-      ON CONFLICT (id) DO UPDATE SET v = ${JSON.stringify(msg)}::jsonb
-    `.catch(() => undefined);
-  }
-  persistFeedFile();
-}
-
-export function initFeedStore(): void {
-  if (sql && dbOnline) {
-    void (async () => {
-      await sql`CREATE TABLE IF NOT EXISTS zfx_feed (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, v JSONB NOT NULL, created_at timestamptz DEFAULT now())`;
-      await sql`CREATE TABLE IF NOT EXISTS zfx_push_tokens (token TEXT PRIMARY KEY, v JSONB NOT NULL, created_at timestamptz DEFAULT now())`;
-      const msgRows = (await sql`SELECT v FROM zfx_feed ORDER BY created_at ASC LIMIT 5000`) as Array<{ v: FeedMessage }>;
-      const tokenRows = (await sql`SELECT v FROM zfx_push_tokens`) as Array<{ v: PushToken }>;
-      for (const r of msgRows) feedMessages.set(r.v.id, r.v);
-      for (const r of tokenRows) pushTokens.set(r.v.token, r.v);
-      console.log(`[db] Feed store restored: ${feedMessages.size} messages, ${pushTokens.size} push tokens`);
-    })().catch(() => undefined);
-    return;
-  }
+export async function initFeedStore(): Promise<void> {
   try {
-    if (fs.existsSync(FEED_FILE_PATH)) {
-      const raw = JSON.parse(fs.readFileSync(FEED_FILE_PATH, 'utf8')) as {
-        messages?: FeedMessage[];
-        tokens?: PushToken[];
-      };
-      for (const m of raw.messages || []) feedMessages.set(m.id, m);
-      for (const t of raw.tokens || []) pushTokens.set(t.token, t);
-    }
+    await db()`CREATE TABLE IF NOT EXISTS zfx_feed (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, v JSONB NOT NULL, created_at timestamptz DEFAULT now())`;
+    await db()`CREATE TABLE IF NOT EXISTS zfx_push_tokens (token TEXT PRIMARY KEY, v JSONB NOT NULL, created_at timestamptz DEFAULT now())`;
+    const msgRows = (await db()`SELECT v FROM zfx_feed ORDER BY created_at ASC LIMIT 5000`) as Array<{ v: FeedMessage }>;
+    const tokenRows = (await db()`SELECT v FROM zfx_push_tokens`) as Array<{ v: PushToken }>;
+    for (const r of msgRows) feedMessages.set(r.v.id, r.v);
+    for (const r of tokenRows) pushTokens.set(r.v.token, r.v);
     console.log(`[db] Feed store restored: ${feedMessages.size} messages, ${pushTokens.size} push tokens`);
-  } catch {
-    // fresh store
+  } catch (err) {
+    console.error('[db] Feed store restore failed:', err instanceof Error ? err.message : err);
   }
 }
 
@@ -730,14 +627,28 @@ export function insertFeedMessage(userId: string, title: string, body: string, i
   const userMsgs = [...feedMessages.values()].filter((m) => m.userId === userId);
   if (userMsgs.length > MAX_FEED_PER_USER) {
     const stale = userMsgs.sort((a, b) => a.at.localeCompare(b.at)).slice(0, userMsgs.length - MAX_FEED_PER_USER);
-    for (const s of stale) feedMessages.delete(s.id);
+    for (const s of stale) {
+      feedMessages.delete(s.id);
+      void db()`DELETE FROM zfx_feed WHERE id = ${s.id}`
+        .catch((err) => logPersistError('feed delete ' + s.id, err));
+    }
   }
 
-  persistFeedMessage(msg);
+  void persistFeedMessage(msg).catch((err) => logPersistError('feed ' + msg.id, err));
   return msg;
 }
 
-export function getFeedMessages(userId: string, limit = 100): FeedMessage[] {
+/** Reads Neon first (memory is only a warm cache) so any instance serves the latest feed. */
+export async function getFeedMessages(userId: string, limit = 100): Promise<FeedMessage[]> {
+  try {
+    const rows = (await db()`SELECT v FROM zfx_feed WHERE user_id = ${userId} ORDER BY created_at DESC LIMIT ${limit}`) as Array<{
+      v: FeedMessage;
+    }>;
+    for (const r of rows) feedMessages.set(r.v.id, r.v);
+    return rows.map((r) => r.v);
+  } catch (err) {
+    logPersistError('feed query', err);
+  }
   return [...feedMessages.values()]
     .filter((m) => m.userId === userId)
     .sort((a, b) => b.at.localeCompare(a.at))
@@ -746,25 +657,29 @@ export function getFeedMessages(userId: string, limit = 100): FeedMessage[] {
 
 export function putPushToken(entry: PushToken): void {
   pushTokens.set(entry.token, entry);
-  if (sql && dbOnline) {
-    void sql`
-      INSERT INTO zfx_push_tokens (token, v) VALUES (${entry.token}, ${JSON.stringify(entry)}::jsonb)
-      ON CONFLICT (token) DO UPDATE SET v = ${JSON.stringify(entry)}::jsonb
-    `.catch(() => undefined);
-  }
-  persistFeedFile();
+  void db()`
+    INSERT INTO zfx_push_tokens (token, v) VALUES (${entry.token}, ${JSON.stringify(entry)}::jsonb)
+    ON CONFLICT (token) DO UPDATE SET v = ${JSON.stringify(entry)}::jsonb
+  `.catch((err) => logPersistError('push token', err));
 }
 
-export function getPushTokensForUser(userId: string): PushToken[] {
+export async function getPushTokensForUser(userId: string): Promise<PushToken[]> {
+  try {
+    const rows = (await db()`SELECT v FROM zfx_push_tokens WHERE v->>'userId' = ${userId}`) as Array<{
+      v: PushToken;
+    }>;
+    for (const r of rows) pushTokens.set(r.v.token, r.v);
+    return rows.map((r) => r.v);
+  } catch (err) {
+    logPersistError('push token query', err);
+  }
   return [...pushTokens.values()].filter((t) => t.userId === userId);
 }
 
 export function removePushToken(token: string): void {
   pushTokens.delete(token);
-  if (sql && dbOnline) {
-    void sql`DELETE FROM zfx_push_tokens WHERE token = ${token}`.catch(() => undefined);
-  }
-  persistFeedFile();
+  void db()`DELETE FROM zfx_push_tokens WHERE token = ${token}`
+    .catch((err) => logPersistError('push token delete', err));
 }
 
 /**
