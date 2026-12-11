@@ -1,8 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BarChart2, Medal, MessageSquare, Trophy } from 'lucide-react';
 import { AIScannerModal } from './components/AIScannerModal';
-import { AdminPanel } from './components/admin/AdminPanel';
-import { AdminLedgerTxn } from './types/admin';
 import { AuthModal } from './components/AuthModal';
 import { CandlestickChart } from './components/CandlestickChart';
 import { DashboardView } from './components/DashboardView';
@@ -58,13 +56,10 @@ import {
   saveUser,
 } from './utils/storage';
 import {
-  getAdminData,
   loadPublicSettings,
   loginUserByPhone,
   recordLedgerTxn,
-  setLedgerTxnStatus,
   subscribeAdmin,
-  updateAdminUser,
 } from './utils/adminStore';
 
 const VALID_ROUTES: AppRoute[] = [
@@ -76,7 +71,6 @@ const VALID_ROUTES: AppRoute[] = [
   '/dashboard/referrals',
   '/dashboard/support',
   '/dashboard/bonus',
-  '/admin',
 ];
 
 function getRouteFromPath(): AppRoute {
@@ -214,60 +208,6 @@ export default function App() {
     [user]
   );
 
-  const handleAdminAction = useCallback(
-    (action: 'credit' | 'refund', txn: AdminLedgerTxn) => {
-      // Balance effects go through the server-synced user registry (Neon)
-      const target = getAdminData().users.find((u) => u.id === txn.userId);
-      if (target) {
-        if (action === 'credit') {
-          updateAdminUser(txn.userId, {
-            balance_kes: target.balance_kes + txn.amountKes,
-            bonus_balance_kes: target.bonus_balance_kes + txn.bonusKes,
-            has_deposited: true,
-          });
-        } else {
-          updateAdminUser(txn.userId, {
-            balance_kes: Math.max(0, target.balance_kes + txn.amountKes), // refund the withdrawn amount
-          });
-        }
-      }
-      setLedgerTxnStatus(txn.id, action === 'credit' ? 'completed' : 'rejected');
-      // Sync this browser's signed-in user + their transaction history when applicable
-      const cur = loadUser();
-      if (cur && cur.id === txn.userId) {
-        const nextUser =
-          action === 'credit'
-            ? {
-                ...cur,
-                balance_kes: cur.balance_kes + txn.amountKes,
-                bonus_balance_kes: cur.bonus_balance_kes + txn.bonusKes,
-                has_deposited: true,
-              }
-            : { ...cur, balance_kes: cur.balance_kes + txn.amountKes };
-        setUser(nextUser);
-        saveUser(nextUser);
-      }
-      setTransactions((prev) => {
-        const next = prev.map((t) =>
-          t.id === txn.id
-            ? { ...t, status: (action === 'credit' ? 'completed' : 'rejected') as TransactionRecord['status'] }
-            : t
-        );
-        saveTransactions(next);
-        return next;
-      });
-    },
-    []
-  );
-
-  const handleAdminCreditDeposit = useCallback(
-    (txn: AdminLedgerTxn) => handleAdminAction('credit', txn),
-    [handleAdminAction]
-  );
-  const handleAdminRejectWithdrawal = useCallback(
-    (txn: AdminLedgerTxn) => handleAdminAction('refund', txn),
-    [handleAdminAction]
-  );
 
   // Cross-device sync: periodically pull the signed-in user's authoritative record (Neon)
   useEffect(() => {
@@ -787,14 +727,7 @@ export default function App() {
         }}
         onLogout={handleLogout}
       />
-
-      {route === '/admin' ? (
-        <AdminPanel
-          onCreditDeposit={handleAdminCreditDeposit}
-          onRejectWithdrawal={handleAdminRejectWithdrawal}
-          onExit={() => navigate('/')}
-        />
-      ) : route !== '/' && user ? (
+      {route !== '/' && user ? (
         <DashboardView
           route={route}
           user={user}

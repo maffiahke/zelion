@@ -206,7 +206,8 @@ export function recordLedgerTxn(txn: {
   const now = new Date().toISOString();
   const entry = { ...txn, createdAt: now, updatedAt: now } as AdminLedgerTxn;
   setAdminData((d) => ({ ...d, txns: [entry, ...d.txns].slice(0, 500) }));
-  void serverSend('/api/admin/txns', 'POST', entry);
+  // Public mirror endpoint — traders don't hold admin tokens
+  void serverSend('/api/ledger', 'POST', entry);
 }
 
 export function setLedgerTxnStatus(id: string, status: AdminLedgerTxn['status'], note?: string): void {

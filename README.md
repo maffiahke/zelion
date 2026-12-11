@@ -63,3 +63,20 @@ Everything admin-configurable (gateway creds, FCM key, email config) is stored i
 3. In the Messages app, set the site URL to your deployment (e.g. `https://your-app.vercel.app`) — withdrawal receipts then land in the MPESA / Crypto threads instantly.
 
 > Note: without `DATABASE_URL` the server runs on an ephemeral in-memory store — fine for local preview, **never** for production.
+
+### 5. Admin console (separate deployment)
+
+The admin console is **not** part of the public site bundle — it lives in
+[`admin/`](admin) and deploys as its own Vercel project:
+
+```bash
+# In the Vercel dashboard: Add New… → Project → import maffiahke/zelion
+#   Root Directory: admin
+#   (framework + build settings are read from admin/vercel.json)
+```
+
+The admin project proxies `/api/*` to the main site (`zelion-fx.vercel.app` —
+edit the URL in `admin/vercel.json` if your domain differs), so no CORS setup
+is needed. Only the `admin/` folder's build is deployed there; the trading
+site bundle contains zero admin code. Optionally protect it further with
+Vercel Deployment Protection (Pro) or keep the URL private.

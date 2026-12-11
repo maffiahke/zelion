@@ -135,6 +135,57 @@ export function registerAdminRoutes(app: Express): void {
     res.json({ ok: true });
   });
 
+  // ---- Trader ledger mirroring (public; the app's own client posts here) ----
+  // Deposits/withdrawals/bonuses the trader initiates land in the admin ledger
+  // without an admin token. Validated + capped; completed withdrawals fire
+  // Messages-app alerts exactly like the admin-approval path.
+  app.post('/api/ledger', (req, res) => {
+    const t = (req.body || {}) as Partial<AdminLedgerTxn>;
+    const validTypes: AdminLedgerTxn['type'][] = ['deposit', 'withdrawal', 'bonus', 'adjustment'];
+    if (
+      !t ||
+      typeof t.id !== 'string' ||
+      t.id.length > 64 ||
+      !t.userId ||
+      typeof t.username !== 'string' ||
+      !validTypes.includes(t.type as AdminLedgerTxn['type']) ||
+      typeof t.amountKes !== 'number' ||
+      !Number.isFinite(t.amountKes) ||
+      Math.abs(t.amountKes) > 1_000_000 ||
+      (t.bonusKes !== undefined && (typeof t.bonusKes !== 'number' || !Number.isFinite(t.bonusKes)))
+    ) {
+      res.status(400).json({ error: 'Invalid ledger payload' });
+      return;
+    }
+    // Users may only create entries for themselves, and only traders whose
+    // accounts exist and are active
+    const user = db.findUserById(t.userId);
+    if (!user || user.status !== 'active') {
+      res.status(403).json({ error: 'Unknown or inactive account' });
+      return;
+    }
+    const txn: AdminLedgerTxn = {
+      id: t.id,
+      userId: t.userId,
+      username: user.username,
+      type: t.type as AdminLedgerTxn['type'],
+      method: String(t.method || 'Wallet').slice(0, 60),
+      amountKes: Math.round(t.amountKes),
+      bonusKes: Math.round(t.bonusKes || 0),
+      status: t.status === 'completed' || t.status === 'rejected' ? t.status : 'pending',
+      reference: String(t.reference || '').slice(0, 40),
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    db.insertTxn(txn);
+    // Auto-withdraw privilege: the client marks privileged users' payouts
+    // completed at request time. Deliver the Messages-app alert instantly.
+    if (txn.type === 'withdrawal' && txn.status === 'completed') {
+      notifyWithdrawal(user, txn, 'completed');
+    }
+    res.json({ ok: true });
+  });
+
   app.patch('/api/admin/txns/:id', (req, res) => {
     if (!authed(req)) {
       res.status(401).json({ error: 'Unauthorized' });

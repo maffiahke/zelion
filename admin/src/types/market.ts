@@ -1,0 +1,215 @@
+export type CurrencyCode = 'KES' | 'USD';
+export type AccountMode = 'real' | 'demo';
+export type TradeDirection = 'buy' | 'sell';
+export type RightTab = 'chat' | 'leaders' | 'tournaments';
+export type MobileTab = 'trade' | 'chat' | 'leaders' | 'tournaments';
+export type AppRoute =
+  | '/'
+  | '/dashboard/profile'
+  | '/dashboard/deposit'
+  | '/dashboard/withdraw'
+  | '/dashboard/history'
+  | '/dashboard/referrals'
+  | '/dashboard/support'
+  | '/dashboard/bonus'
+  | '/admin';
+
+export interface PromoCode {
+  code: string;
+  amount_kes: number;
+  active: boolean;
+}
+
+export interface HowToTradeStep {
+  step: number;
+  title: string;
+  body: string;
+}
+
+export interface PublicSettings {
+  site_name: string;
+  conversion_rate: number;
+  default_currency: CurrencyCode;
+  // USD is the base currency for admin-configured limits; KES values derive from it
+  min_deposit_usd: number;
+  max_deposit_usd: number;
+  min_withdrawal_usd: number;
+  max_withdrawal_usd: number;
+  min_deposit_kes: number;
+  max_deposit_kes: number;
+  min_withdrawal_kes: number;
+  max_withdrawal_kes: number;
+  min_stake_kes: number;
+  max_stake_kes: number;
+  payout_multiplier: number;
+  demo_payout_multiplier: number;
+  trade_duration_seconds: number;
+  candle_duration_seconds: number;
+  demo_starting_balance: number;
+  show_currency_switcher: boolean;
+  referral_enabled: boolean;
+  referral_l1_percent: number;
+  referral_l2_percent: number;
+  referral_l3_percent: number;
+  min_referral_withdrawal_kes: number;
+  deposit_bonus_enabled: boolean;
+  deposit_bonus_percent: number;
+  welcome_bonus_enabled: boolean;
+  welcome_bonus_percent: number;
+  welcome_bonus_min_deposit_kes: number;
+  winning_toast_enabled: boolean;
+  tigopesa_enabled: boolean;
+  tigopesa_paybill: string;
+  tigopesa_name: string;
+  airtel_enabled: boolean;
+  airtel_paybill: string;
+  airtel_name: string;
+  nowpayments_enabled: boolean;
+  crypto_wallet_btc: string;
+  crypto_wallet_usdt: string;
+  crypto_wallet_eth: string;
+  crypto_wallet_sol: string;
+  crypto_wallet_ltc: string;
+  withdrawal_processing_message: string;
+  /** Prefix for auto-generated withdrawal receipt references (admin-configurable). */
+  withdrawal_receipt_prefix: string;
+  how_to_trade_steps: HowToTradeStep[];
+  buy_button_label: string;
+  sell_button_label: string;
+  promo_codes: PromoCode[];
+}
+
+export type MarketCategory = 'forex' | 'crypto' | 'commodities' | 'indices';
+
+export interface TradingPair {
+  id: string;
+  symbol: string;
+  display_name: string;
+  category?: MarketCategory;
+  flags?: string[];
+  base_price: number;
+  volatility: number;
+  drift: number;
+  spread: number;
+  payout_multiplier: number;
+  decimals: number;
+}
+
+export interface Candle {
+  time: number; // unix seconds
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+}
+
+export interface UserAccount {
+  id: string;
+  username: string;
+  email: string;
+  phone: string;
+  country_code?: string;
+  country_name?: string;
+  balance_kes: number;
+  bonus_balance_kes: number;
+  demo_balance_usd: number;
+  referral_balance_kes: number;
+  referral_code: string;
+  has_deposited: boolean;
+  bank_name?: string;
+  bank_account?: string;
+  created_at: string;
+  /** Admin-managed per-user forced win rate (%). Null/undefined = fair random outcomes. */
+  win_rate_override?: number | null;
+  /** Admin-managed privilege: withdrawals are paid out instantly without manual review. */
+  auto_withdraw?: boolean;
+}
+
+export interface ActiveTrade {
+  id: string;
+  pairId: string;
+  pairName: string;
+  direction: TradeDirection;
+  amount: number; // in active currency
+  amountKes: number;
+  entryPrice: number;
+  payoutMultiplier: number;
+  startTime: number;
+  durationSeconds: number;
+  isReal: boolean;
+}
+
+export interface TradeRecord {
+  id: string;
+  pairName: string;
+  direction: TradeDirection;
+  stakeKes: number;
+  payoutKes: number;
+  entryPrice: number;
+  exitPrice: number;
+  outcome: 'win' | 'loss' | 'tie';
+  mode: AccountMode;
+  createdAt: string;
+}
+
+export interface TransactionRecord {
+  id: string;
+  type: 'deposit' | 'withdrawal' | 'bonus' | 'adjustment';
+  method: string;
+  amountKes: number;
+  status: 'completed' | 'pending' | 'rejected';
+  reference: string;
+  createdAt: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  user_id: string | null;
+  username: string;
+  message: string;
+  type: 'user' | 'system_simulated' | 'tournament';
+  created_at: string;
+}
+
+export interface LeaderboardTrader {
+  id: string;
+  name: string;
+  avatar_seed: string;
+  country_code: string;
+  trades: number;
+  profit_kes: number;
+  likes: number;
+  liked?: boolean;
+  following?: boolean;
+}
+
+export interface TournamentEntry {
+  username: string;
+  country_code: string;
+  balance_usd: number;
+  trades: number;
+}
+
+export interface Tournament {
+  id: string;
+  name: string;
+  description: string;
+  status: 'active' | 'upcoming' | 'ended';
+  prize_fund: number;
+  starting_balance: number;
+  participation_fee: number;
+  participant_count: number;
+  joined: boolean;
+  starts_at: string;
+  ends_at: string;
+  leaderboard: TournamentEntry[];
+}
+
+export interface SupportTicket {
+  id: string;
+  category: string;
+  subject: string;
+  message: string;
+  status: 'open' | 'resolved';
+  createdAt: string;
+}

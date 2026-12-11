@@ -54,7 +54,6 @@ const SIDEBAR_MENU: {
   { route: '/dashboard/referrals', label: 'Referrals', icon: Users },
   { route: '/dashboard/support', label: 'Support', icon: MessageSquare },
   { route: '/dashboard/bonus', label: 'Bonus', icon: Gift, badge: '200%' },
-  { route: '/admin', label: 'Admin Panel', icon: Shield, badge: 'MGT' },
 ];
 
 export const Header: React.FC<HeaderProps> = ({
@@ -87,9 +86,6 @@ export const Header: React.FC<HeaderProps> = ({
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, []);
-
-  // The admin console is a fully standalone, full-screen experience — no frontend chrome
-  if (currentRoute === '/admin') return null;
 
   const brandSuffix = siteName.endsWith('FX') ? 'FX' : siteName.endsWith('254') ? '254' : '';
   const brandMain = brandSuffix ? siteName.slice(0, -brandSuffix.length) : siteName;

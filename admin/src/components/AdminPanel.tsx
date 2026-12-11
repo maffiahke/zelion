@@ -28,8 +28,8 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { AdminData, AdminLedgerTxn, AdminUserAccount } from '../../types/admin';
-import { PromoCode, PublicSettings } from '../../types/market';
+import { AdminData, AdminLedgerTxn, AdminUserAccount } from '../types/admin';
+import { PromoCode, PublicSettings } from '../types/market';
 import {
   deleteAdminUser,
   fetchEmailConfigStatus,
@@ -52,7 +52,7 @@ import {
   EmailConfigStatus,
   FcmConfigStatus,
   PaymentCredsStatus,
-} from '../../utils/adminStore';
+} from '../utils/adminStore';
 
 export type AdminTab =
   | 'overview'
