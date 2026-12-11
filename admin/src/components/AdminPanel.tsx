@@ -222,6 +222,16 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   useEffect(() => subscribeAdmin((d) => setData(d)), []);
 
+  // Keep the URL in sync with auth state: /admin/login on the login screen,
+  // /admin once unlocked. Plain history API — the SPA rewrites serve the same
+  // admin.html for both paths, so reloads work.
+  useEffect(() => {
+    const desired = authed ? '/admin' : '/admin/login';
+    if (window.location.pathname.replace(/\/+$/, '') !== desired) {
+      window.history.replaceState(null, '', desired);
+    }
+  }, [authed]);
+
   const patchSettings = (p: Partial<PublicSettings>) => {
     setAdminData((d) => ({ ...d, settings: { ...d.settings, ...p } }));
   };
