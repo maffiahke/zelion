@@ -1,0 +1,195 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --theme-accent: #10b981;
+  --theme-accent-hover: #059669;
+  --theme-accent-text: #34d399;
+  --theme-accent-soft: rgba(16, 185, 129, 0.12);
+  --theme-accent-soft-strong: rgba(16, 185, 129, 0.18);
+  --theme-accent-border: rgba(16, 185, 129, 0.35);
+  --theme-surface-panel: #111827;
+  --theme-surface-elevated: #0d1424;
+  --theme-surface-border: #1f2937;
+  --theme-radius-card: 14px;
+  --theme-radius-button: 10px;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  height: 100dvh;
+  margin: 0;
+  padding: 0;
+  overflow-x: hidden;
+  font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+}
+
+.font-mono,
+.tabular-nums {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.scrollbar-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes toastSlideIn {
+  0% {
+    opacity: 0;
+    transform: translateY(-16px) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes toastProgress {
+  0% {
+    width: 100%;
+  }
+  100% {
+    width: 0%;
+  }
+}
+
+.animate-toast-in {
+  animation: toastSlideIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-toast-progress {
+  animation: toastProgress 4.5s linear forwards;
+}
+
+@keyframes dollarDropLeft {
+  0% {
+    transform: translate(-54px, -110px) rotate(-26deg) scale(0.85);
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  65% {
+    transform: translate(-14px, -22px) rotate(12deg) scale(1);
+    opacity: 1;
+  }
+  88% {
+    transform: translate(0px, 16px) rotate(4deg) scale(0.88);
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate(2px, 28px) rotate(0deg) scale(0.7);
+    opacity: 0;
+  }
+}
+
+@keyframes dollarDropCenter {
+  0% {
+    transform: translate(4px, -120px) rotate(14deg) scale(0.85);
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  65% {
+    transform: translate(-4px, -24px) rotate(-10deg) scale(1);
+    opacity: 1;
+  }
+  88% {
+    transform: translate(0px, 16px) rotate(-2deg) scale(0.88);
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate(0px, 28px) rotate(0deg) scale(0.7);
+    opacity: 0;
+  }
+}
+
+@keyframes dollarDropRight {
+  0% {
+    transform: translate(56px, -108px) rotate(28deg) scale(0.85);
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  65% {
+    transform: translate(14px, -20px) rotate(-14deg) scale(1);
+    opacity: 1;
+  }
+  88% {
+    transform: translate(0px, 16px) rotate(-4deg) scale(0.88);
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate(-2px, 28px) rotate(0deg) scale(0.7);
+    opacity: 0;
+  }
+}
+
+@keyframes basketBounce {
+  0%,
+  100% {
+    transform: scale(1, 1) translateY(0);
+  }
+  45% {
+    transform: scale(1.06, 0.93) translateY(3px);
+  }
+  72% {
+    transform: scale(0.98, 1.03) translateY(-2px);
+  }
+}
+
+@keyframes rimSparkle {
+  0% {
+    transform: translateY(4px) scale(0.5);
+    opacity: 0;
+  }
+  35% {
+    transform: translateY(-10px) scale(1.1);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-22px) scale(0.75);
+    opacity: 0;
+  }
+}
+
+.animate-dollar-left {
+  animation: dollarDropLeft 1.25s cubic-bezier(0.32, 0.08, 0.24, 1) both infinite;
+}
+
+.animate-dollar-center {
+  animation: dollarDropCenter 1.25s cubic-bezier(0.32, 0.08, 0.24, 1) both infinite;
+}
+
+.animate-dollar-right {
+  animation: dollarDropRight 1.25s cubic-bezier(0.32, 0.08, 0.24, 1) both infinite;
+}
+
+.animate-basket-bounce {
+  animation: basketBounce 0.62s ease-in-out infinite;
+  transform-origin: center bottom;
+}
+
+.animate-rim-sparkle {
+  animation: rimSparkle 0.9s ease-out both infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

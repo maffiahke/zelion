@@ -1,0 +1,6 @@
+{
+  "name": "Marketpro254",
+  "description": "Marketpro254 Trading Platform — Live synthetic & forex trading terminal with M-Pesa funding, AI scanner, live chat, top traders, and tournaments.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

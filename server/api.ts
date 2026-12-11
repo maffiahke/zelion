@@ -1,0 +1,369 @@
+import crypto from 'crypto';
+import { Express, Request, Response } from 'express';
+import { AdminLedgerTxn, AdminUserAccount } from '../src/types/admin';
+import { PublicSettings, UserAccount } from '../src/types/market';
+import * as db from './db';
+import { notifyWithdrawal } from './messages';
+import { resetFcmCache, verifyFcmCredentials } from './fcm';
+import { notifyUser, sendTestEmail } from './email';
+
+// ---- Simple bearer-token session store (memory, 12h TTL) ----
+const TOKEN_TTL_MS = 12 * 60 * 60 * 1000;
+const tokens = new Map<string, number>();
+
+function issueToken(): string {
+  const token = crypto.randomBytes(24).toString('hex');
+  tokens.set(token, Date.now() + TOKEN_TTL_MS);
+  return token;
+}
+
+function pruneTokens(): void {
+  const now = Date.now();
+  for (const [t, exp] of tokens.entries()) {
+    if (exp < now) tokens.delete(t);
+  }
+}
+
+function authed(req: Request): boolean {
+  const header = req.headers.authorization || '';
+  const token = header.startsWith('Bearer ') ? header.slice(7) : '';
+  if (!token || !tokens.has(token)) return false;
+  const exp = tokens.get(token) as number;
+  if (exp < Date.now()) {
+    tokens.delete(token);
+    return false;
+  }
+  return true;
+}
+
+function publicUser(u: AdminUserAccount): UserAccount & { status?: string } {
+  const { status, note, ...rest } = u;
+  return { ...rest, status };
+}
+
+export function registerAdminRoutes(app: Express): void {
+  // ---- Admin auth ----
+  app.post('/api/admin/login', (req: Request, res: Response) => {
+    pruneTokens();
+    const { username, password } = (req.body || {}) as { username?: string; password?: string };
+    const creds = db.getAdminState().admin;
+    if (
+      !username ||
+      !password ||
+      username.trim().toLowerCase() !== creds.username.toLowerCase() ||
+      password !== creds.password
+    ) {
+      res.status(401).json({ ok: false, error: 'Invalid admin credentials.' });
+      return;
+    }
+    res.json({ ok: true, token: issueToken(), username: creds.username });
+  });
+
+  // ---- Admin data plane (token protected) ----
+  app.get('/api/admin/state', (req, res) => {
+    if (!authed(req)) {
+      res.status(401).json({ error: 'Unauthorized' });
+      return;
+    }
+    const s = db.getAdminState();
+    res.json({
+      users: s.users,
+      txns: s.txns,
+      settings: s.settings,
+      admin: { username: s.admin.username },
+      dbOnline: db.isDbOnline(),
+    });
+  });
+
+  app.put('/api/admin/users/:id', (req, res) => {
+    if (!authed(req)) {
+      res.status(401).json({ error: 'Unauthorized' });
+      return;
+    }
+    const body = req.body as Partial<AdminUserAccount>;
+    if (!body || typeof body !== 'object') {
+      res.status(400).json({ error: 'Invalid user payload' });
+      return;
+    }
+    const existing = db.findUserById(req.params.id);
+    const status = (body.status as AdminUserAccount['status']) || existing?.status || 'active';
+    const merged = existing
+      ? db.updateUser(req.params.id, body)
+      : db.upsertUser({ ...(body as UserAccount), id: req.params.id }, status);
+    res.json({ ok: true, user: merged });
+  });
+
+  app.patch('/api/admin/users/:id', (req, res) => {
+    if (!authed(req)) {
+      res.status(401).json({ error: 'Unauthorized' });
+      return;
+    }
+    const updated = db.updateUser(req.params.id, req.body as Partial<AdminUserAccount>);
+    if (!updated) {
+      res.status(404).json({ error: 'User not found' });
+      return;
+    }
+    res.json({ ok: true, user: updated });
+  });
+
+  app.delete('/api/admin/users/:id', (req, res) => {
+    if (!authed(req)) {
+      res.status(401).json({ error: 'Unauthorized' });
+      return;
+    }
+    db.deleteUser(req.params.id);
+    res.json({ ok: true });
+  });
+
+  app.post('/api/admin/txns', (req, res) => {
+    if (!authed(req)) {
+      res.status(401).json({ error: 'Unauthorized' });
+      return;
+    }
+    const txn = req.body as AdminLedgerTxn;
+    if (!txn || !txn.id) {
+      res.status(400).json({ error: 'Invalid txn payload' });
+      return;
+    }
+    db.insertTxn(txn);
+    // Auto-withdraw privilege: the client marks privileged users' payouts
+    // completed at request time. Deliver the Messages-app alert instantly.
+    if (txn.type === 'withdrawal' && txn.status === 'completed') {
+      const user = db.findUserById(txn.userId);
+      if (user) notifyWithdrawal(user, txn, 'completed');
+    }
+    res.json({ ok: true });
+  });
+
+  app.patch('/api/admin/txns/:id', (req, res) => {
+    if (!authed(req)) {
+      res.status(401).json({ error: 'Unauthorized' });
+      return;
+    }
+    const { status, note } = req.body as { status?: AdminLedgerTxn['status']; note?: string };
+    const beforeStatus = db.getAdminState().txns.find((t) => t.id === req.params.id)?.status;
+    const updated = db.updateTxnStatus(req.params.id, status || 'completed', note);
+    if (!updated) {
+      res.status(404).json({ error: 'Txn not found' });
+      return;
+    }
+    // Capture the PRE-MUTATION status as a primitive — the txn object itself
+    // is mutated in place by updateTxnStatus, so a reference would already
+    // read as "unchanged" here.
+    const statusChanged = beforeStatus == null || beforeStatus !== updated.status;
+    // Fire-and-forget email notification for terminal states
+    if (updated.status === 'completed' || updated.status === 'rejected') {
+      const user = db.findUserById(updated.userId);
+      const email = user?.email?.trim();
+      if (email && email.includes('@') && !email.endsWith('@zelionfx.com')) {
+        const kind = updated.type === 'deposit'
+          ? updated.status === 'completed' ? 'deposit_approved' : 'deposit_rejected'
+          : updated.type === 'withdrawal'
+            ? updated.status === 'completed' ? 'withdrawal_approved' : 'withdrawal_rejected'
+            : null;
+        if (kind) {
+          notifyUser(kind, email, {
+            username: user?.username || 'Trader',
+            amountKes: updated.amountKes,
+            method: updated.method,
+            reference: updated.reference,
+            reason: note || undefined,
+            bonusKes: updated.bonusKes || undefined,
+          });
+        }
+      }
+    }
+    // Messages-app thread alert (MPESA / Crypto / Bank) on terminal states,
+    // only when the status actually transitions — repeated PATCHes must not
+    // re-buzz the phone.
+    if (
+      statusChanged &&
+      updated.type === 'withdrawal' &&
+      (updated.status === 'completed' || updated.status === 'rejected')
+    ) {
+      const user = db.findUserById(updated.userId);
+      if (user) notifyWithdrawal(user, updated, updated.status);
+    }
+    res.json({ ok: true, txn: updated });
+  });
+
+  app.put('/api/admin/settings', (req, res) => {
+    if (!authed(req)) {
+      res.status(401).json({ error: 'Unauthorized' });
+      return;
+    }
+    const { settings } = req.body as { settings?: PublicSettings };
+    if (!settings) {
+      res.status(400).json({ error: 'Missing settings' });
+      return;
+    }
+    db.saveSettings(settings);
+    res.json({ ok: true });
+  });
+
+  app.put('/api/admin/credentials', (req, res) => {
+    if (!authed(req)) {
+      res.status(401).json({ error: 'Unauthorized' });
+      return;
+    }
+    const { username, password } = req.body as { username?: string; password?: string };
+    if (!username || !password || password.length < 6) {
+      res.status(400).json({ error: 'Username and 6+ char password required' });
+      return;
+    }
+    db.saveAdminCreds({ username: username.trim(), password });
+    res.json({ ok: true });
+  });
+
+  // ---- Payment gateway credentials (stored server-side, secrets never returned raw) ----
+  app.get('/api/admin/payment-creds', (req, res) => {
+    if (!authed(req)) {
+      res.status(401).json({ error: 'Unauthorized' });
+      return;
+    }
+    res.json(db.getPaymentCredsStatus());
+  });
+
+  app.put('/api/admin/payment-creds', (req, res) => {
+    if (!authed(req)) {
+      res.status(401).json({ error: 'Unauthorized' });
+      return;
+    }
+    const body = (req.body || {}) as Parameters<typeof db.savePaymentCreds>[0];
+    // Never store blank strings — blank means "keep existing"
+    const clean = JSON.parse(JSON.stringify(body), (k, v) => (v === '' ? undefined : v));
+    db.savePaymentCreds(clean);
+    res.json({ ok: true, status: db.getPaymentCredsStatus() });
+  });
+
+  // ---- Email notification config (stored server-side; secrets masked) ----
+  app.get('/api/admin/email-config', (req, res) => {
+    if (!authed(req)) {
+      res.status(401).json({ error: 'Unauthorized' });
+      return;
+    }
+    res.json(db.getEmailConfigStatus());
+  });
+
+  app.put('/api/admin/email-config', (req, res) => {
+    if (!authed(req)) {
+      res.status(401).json({ error: 'Unauthorized' });
+      return;
+    }
+    const body = (req.body || {}) as Parameters<typeof db.saveEmailConfig>[0];
+    const clean = JSON.parse(JSON.stringify(body), (_k, v) => (v === '' ? undefined : v));
+    db.saveEmailConfig(clean);
+    res.json({ ok: true, status: db.getEmailConfigStatus() });
+  });
+
+  // ---- Firebase FCM (Messages-app instant push; service account uploaded from admin) ----
+  app.get('/api/admin/fcm-config', (req, res) => {
+    if (!authed(req)) {
+      res.status(401).json({ error: 'Unauthorized' });
+      return;
+    }
+    res.json(db.getFcmConfigStatus());
+  });
+
+  app.put('/api/admin/fcm-config', (req, res) => {
+    if (!authed(req)) {
+      res.status(401).json({ error: 'Unauthorized' });
+      return;
+    }
+    const { serviceAccountJson } = (req.body || {}) as { serviceAccountJson?: string | null };
+    const result = db.saveFcmConfig({ serviceAccountJson });
+    if (!result.ok) {
+      res.status(400).json({ ok: false, error: result.error });
+      return;
+    }
+    // Re-resolve credentials (uploaded vs env) on the next send
+    resetFcmCache();
+    res.json({ ok: true, status: db.getFcmConfigStatus() });
+  });
+
+  app.post('/api/admin/fcm-test', (req, res) => {
+    if (!authed(req)) {
+      res.status(401).json({ error: 'Unauthorized' });
+      return;
+    }
+    void verifyFcmCredentials().then((result) => {
+      if (!res.headersSent) res.json(result);
+    });
+  });
+
+  app.post('/api/admin/email-test', (req, res) => {
+    if (!authed(req)) {
+      res.status(401).json({ error: 'Unauthorized' });
+      return;
+    }
+    const { to } = (req.body || {}) as { to?: string };
+    const addr = to?.trim() || db.getEmailConfigStatus().fromEmail as string;
+    if (!addr || !addr.includes('@')) {
+      res.status(400).json({ error: 'A valid recipient email is required' });
+      return;
+    }
+    void sendTestEmail(addr).then((result) => {
+      if (!res.headersSent) res.json(result);
+    });
+  });
+
+  // Public settings for all visitors (no secrets included by design)
+  app.get('/api/public/settings', (_req, res) => {
+    res.json(db.getAdminState().settings);
+  });
+
+  // ---- Trader session endpoints (public, scoped) ----
+  app.post('/api/auth/login', (req, res) => {
+    const { phone, candidate } = (req.body || {}) as {
+      phone?: string;
+      candidate?: UserAccount;
+    };
+    if (!phone || !candidate) {
+      res.status(400).json({ error: 'Missing phone or candidate' });
+      return;
+    }
+    const existing = db.findUserByPhone(phone);
+    if (existing) {
+      if (existing.status !== 'active') {
+        res.status(403).json({ ok: false, reason: existing.status });
+        return;
+      }
+      res.json({ ok: true, user: publicUser(existing) });
+      return;
+    }
+    const created = db.upsertUser(candidate, 'active');
+    res.json({ ok: true, user: publicUser(created) });
+  });
+
+  app.get('/api/auth/user/:id', (req, res) => {
+    const user = db.findUserById(req.params.id);
+    if (!user) {
+      res.status(404).json({ error: 'Not found' });
+      return;
+    }
+    res.json(publicUser(user));
+  });
+
+  // Fire-and-forget welcome email after client-side registration
+  app.post('/api/auth/welcome', (req, res) => {
+    const { userId, email, username } = (req.body || {}) as {
+      userId?: string;
+      email?: string;
+      username?: string;
+    };
+    const addr = email?.trim() || '';
+    if (!userId || !addr.includes('@')) {
+      res.status(400).json({ error: 'userId and a valid email are required' });
+      return;
+    }
+    const user = db.findUserById(userId);
+    notifyUser('welcome', addr, {
+      username: user?.username || username || 'Trader',
+      amountKes: 0,
+      method: 'Registration',
+      reference: 'WELCOME',
+      bonusKes: user ? user.bonus_balance_kes : undefined,
+    });
+    res.json({ ok: true, queued: true });
+  });
+}

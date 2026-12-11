@@ -1,0 +1,11 @@
+node_modules
+dist
+build
+coverage
+data
+messages
+server.log
+.env
+.env.*
+!.env.example
+.DS_Store
