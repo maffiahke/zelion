@@ -2,8 +2,8 @@ node_modules
 dist
 build
 coverage
-data
-messages
+/data
+/messages
 server.log
 .env
 .env.*
