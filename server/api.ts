@@ -52,6 +52,24 @@ function publicUser(u: AdminUserAccount): UserAccount & { status?: string } {
   return { ...rest, status };
 }
 
+/**
+ * Wraps an async handler so Neon persistence failures surface to the admin as
+ * a 500 instead of being silently dropped (Express 4 does not catch async
+ * handler rejections on its own).
+ */
+function guarded(fn: (req: Request, res: Response) => Promise<void>) {
+  return (req: Request, res: Response): void => {
+    fn(req, res).catch((err) => {
+      console.error('[api] request failed:', err instanceof Error ? err.message : err);
+      if (!res.headersSent) {
+        res.status(500).json({
+          error: 'Save failed: ' + (err instanceof Error ? err.message : 'unknown error'),
+        });
+      }
+    });
+  };
+}
+
 export function registerAdminRoutes(app: Express): void {
   // ---- Admin auth ----
   app.post('/api/admin/login', (req: Request, res: Response) => {
@@ -85,7 +103,7 @@ export function registerAdminRoutes(app: Express): void {
     });
   });
 
-  app.put('/api/admin/users/:id', (req, res) => {
+  app.put('/api/admin/users/:id', guarded(async (req, res) => {
     if (!authed(req)) {
       res.status(401).json({ error: 'Unauthorized' });
       return;
@@ -98,34 +116,34 @@ export function registerAdminRoutes(app: Express): void {
     const existing = db.findUserById(req.params.id);
     const status = (body.status as AdminUserAccount['status']) || existing?.status || 'active';
     const merged = existing
-      ? db.updateUser(req.params.id, body)
-      : db.upsertUser({ ...(body as UserAccount), id: req.params.id }, status);
+      ? await db.updateUser(req.params.id, body)
+      : await db.upsertUser({ ...(body as UserAccount), id: req.params.id }, status);
     res.json({ ok: true, user: merged });
-  });
+  }));
 
-  app.patch('/api/admin/users/:id', (req, res) => {
+  app.patch('/api/admin/users/:id', guarded(async (req, res) => {
     if (!authed(req)) {
       res.status(401).json({ error: 'Unauthorized' });
       return;
     }
-    const updated = db.updateUser(req.params.id, req.body as Partial<AdminUserAccount>);
+    const updated = await db.updateUser(req.params.id, req.body as Partial<AdminUserAccount>);
     if (!updated) {
       res.status(404).json({ error: 'User not found' });
       return;
     }
     res.json({ ok: true, user: updated });
-  });
+  }));
 
-  app.delete('/api/admin/users/:id', (req, res) => {
+  app.delete('/api/admin/users/:id', guarded(async (req, res) => {
     if (!authed(req)) {
       res.status(401).json({ error: 'Unauthorized' });
       return;
     }
-    db.deleteUser(req.params.id);
+    await db.deleteUser(req.params.id);
     res.json({ ok: true });
-  });
+  }));
 
-  app.post('/api/admin/txns', (req, res) => {
+  app.post('/api/admin/txns', guarded(async (req, res) => {
     if (!authed(req)) {
       res.status(401).json({ error: 'Unauthorized' });
       return;
@@ -135,21 +153,21 @@ export function registerAdminRoutes(app: Express): void {
       res.status(400).json({ error: 'Invalid txn payload' });
       return;
     }
-    db.insertTxn(txn);
+    await db.insertTxn(txn);
     // Auto-withdraw privilege: the client marks privileged users' payouts
     // completed at request time. Deliver the Messages-app alert instantly.
     if (txn.type === 'withdrawal' && txn.status === 'completed') {
       const user = db.findUserById(txn.userId);
-      if (user) notifyWithdrawal(user, txn, 'completed');
+      if (user) await notifyWithdrawal(user, txn, 'completed');
     }
     res.json({ ok: true });
-  });
+  }));
 
   // ---- Trader ledger mirroring (public; the app's own client posts here) ----
   // Deposits/withdrawals/bonuses the trader initiates land in the admin ledger
   // without an admin token. Validated + capped; completed withdrawals fire
   // Messages-app alerts exactly like the admin-approval path.
-  app.post('/api/ledger', (req, res) => {
+  app.post('/api/ledger', guarded(async (req, res) => {
     const t = (req.body || {}) as Partial<AdminLedgerTxn>;
     const validTypes: AdminLedgerTxn['type'][] = ['deposit', 'withdrawal', 'bonus', 'adjustment'];
     if (
@@ -187,23 +205,23 @@ export function registerAdminRoutes(app: Express): void {
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
-    db.insertTxn(txn);
+    await db.insertTxn(txn);
     // Auto-withdraw privilege: the client marks privileged users' payouts
     // completed at request time. Deliver the Messages-app alert instantly.
     if (txn.type === 'withdrawal' && txn.status === 'completed') {
-      notifyWithdrawal(user, txn, 'completed');
+      await notifyWithdrawal(user, txn, 'completed');
     }
     res.json({ ok: true });
-  });
+  }));
 
-  app.patch('/api/admin/txns/:id', (req, res) => {
+  app.patch('/api/admin/txns/:id', guarded(async (req, res) => {
     if (!authed(req)) {
       res.status(401).json({ error: 'Unauthorized' });
       return;
     }
     const { status, note } = req.body as { status?: AdminLedgerTxn['status']; note?: string };
     const beforeStatus = db.getAdminState().txns.find((t) => t.id === req.params.id)?.status;
-    const updated = db.updateTxnStatus(req.params.id, status || 'completed', note);
+    const updated = await db.updateTxnStatus(req.params.id, status || 'completed', note);
     if (!updated) {
       res.status(404).json({ error: 'Txn not found' });
       return;
@@ -243,12 +261,12 @@ export function registerAdminRoutes(app: Express): void {
       (updated.status === 'completed' || updated.status === 'rejected')
     ) {
       const user = db.findUserById(updated.userId);
-      if (user) notifyWithdrawal(user, updated, updated.status);
+      if (user) await notifyWithdrawal(user, updated, updated.status);
     }
     res.json({ ok: true, txn: updated });
-  });
+  }));
 
-  app.put('/api/admin/settings', (req, res) => {
+  app.put('/api/admin/settings', guarded(async (req, res) => {
     if (!authed(req)) {
       res.status(401).json({ error: 'Unauthorized' });
       return;
@@ -258,11 +276,11 @@ export function registerAdminRoutes(app: Express): void {
       res.status(400).json({ error: 'Missing settings' });
       return;
     }
-    db.saveSettings(settings);
+    await db.saveSettings(settings);
     res.json({ ok: true });
-  });
+  }));
 
-  app.put('/api/admin/credentials', (req, res) => {
+  app.put('/api/admin/credentials', guarded(async (req, res) => {
     if (!authed(req)) {
       res.status(401).json({ error: 'Unauthorized' });
       return;
@@ -272,9 +290,9 @@ export function registerAdminRoutes(app: Express): void {
       res.status(400).json({ error: 'Username and 6+ char password required' });
       return;
     }
-    db.saveAdminCreds({ username: username.trim(), password });
+    await db.saveAdminCreds({ username: username.trim(), password });
     res.json({ ok: true });
-  });
+  }));
 
   // ---- Payment gateway credentials (stored server-side, secrets never returned raw) ----
   app.get('/api/admin/payment-creds', (req, res) => {
@@ -285,7 +303,7 @@ export function registerAdminRoutes(app: Express): void {
     res.json(db.getPaymentCredsStatus());
   });
 
-  app.put('/api/admin/payment-creds', (req, res) => {
+  app.put('/api/admin/payment-creds', guarded(async (req, res) => {
     if (!authed(req)) {
       res.status(401).json({ error: 'Unauthorized' });
       return;
@@ -293,9 +311,9 @@ export function registerAdminRoutes(app: Express): void {
     const body = (req.body || {}) as Parameters<typeof db.savePaymentCreds>[0];
     // Never store blank strings — blank means "keep existing"
     const clean = JSON.parse(JSON.stringify(body), (k, v) => (v === '' ? undefined : v));
-    db.savePaymentCreds(clean);
+    await db.savePaymentCreds(clean);
     res.json({ ok: true, status: db.getPaymentCredsStatus() });
-  });
+  }));
 
   // ---- Email notification config (stored server-side; secrets masked) ----
   app.get('/api/admin/email-config', (req, res) => {
@@ -306,16 +324,16 @@ export function registerAdminRoutes(app: Express): void {
     res.json(db.getEmailConfigStatus());
   });
 
-  app.put('/api/admin/email-config', (req, res) => {
+  app.put('/api/admin/email-config', guarded(async (req, res) => {
     if (!authed(req)) {
       res.status(401).json({ error: 'Unauthorized' });
       return;
     }
     const body = (req.body || {}) as Parameters<typeof db.saveEmailConfig>[0];
     const clean = JSON.parse(JSON.stringify(body), (_k, v) => (v === '' ? undefined : v));
-    db.saveEmailConfig(clean);
+    await db.saveEmailConfig(clean);
     res.json({ ok: true, status: db.getEmailConfigStatus() });
-  });
+  }));
 
   // ---- Firebase FCM (Messages-app instant push; service account uploaded from admin) ----
   app.get('/api/admin/fcm-config', (req, res) => {
@@ -326,13 +344,13 @@ export function registerAdminRoutes(app: Express): void {
     res.json(db.getFcmConfigStatus());
   });
 
-  app.put('/api/admin/fcm-config', (req, res) => {
+  app.put('/api/admin/fcm-config', guarded(async (req, res) => {
     if (!authed(req)) {
       res.status(401).json({ error: 'Unauthorized' });
       return;
     }
     const { serviceAccountJson } = (req.body || {}) as { serviceAccountJson?: string | null };
-    const result = db.saveFcmConfig({ serviceAccountJson });
+    const result = await db.saveFcmConfig({ serviceAccountJson });
     if (!result.ok) {
       res.status(400).json({ ok: false, error: result.error });
       return;
@@ -340,7 +358,7 @@ export function registerAdminRoutes(app: Express): void {
     // Re-resolve credentials (uploaded vs env) on the next send
     resetFcmCache();
     res.json({ ok: true, status: db.getFcmConfigStatus() });
-  });
+  }));
 
   app.post('/api/admin/fcm-test', (req, res) => {
     if (!authed(req)) {
@@ -374,7 +392,7 @@ export function registerAdminRoutes(app: Express): void {
   });
 
   // ---- Trader session endpoints (public, scoped) ----
-  app.post('/api/auth/login', (req, res) => {
+  app.post('/api/auth/login', guarded(async (req, res) => {
     const { phone, candidate } = (req.body || {}) as {
       phone?: string;
       candidate?: UserAccount;
@@ -392,9 +410,9 @@ export function registerAdminRoutes(app: Express): void {
       res.json({ ok: true, user: publicUser(existing) });
       return;
     }
-    const created = db.upsertUser(candidate, 'active');
+    const created = await db.upsertUser(candidate, 'active');
     res.json({ ok: true, user: publicUser(created) });
-  });
+  }));
 
   app.get('/api/auth/user/:id', (req, res) => {
     const user = db.findUserById(req.params.id);

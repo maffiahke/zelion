@@ -373,7 +373,7 @@ async function initDb() {
 function getAdminState() {
   return state;
 }
-function upsertUser(user, status) {
+async function upsertUser(user, status) {
   const idx = state.users.findIndex((u) => u.id === user.id || u.phone === user.phone);
   const entry = { ...user, status };
   if (idx >= 0) {
@@ -381,47 +381,45 @@ function upsertUser(user, status) {
   } else {
     state.users.unshift(entry);
   }
-  void persistUser(entry.id).catch((err) => logPersistError("user " + entry.id, err));
+  await persistUser(entry.id);
   return state.users[Math.max(0, idx >= 0 ? idx : 0)];
 }
-function updateUser(id, patch) {
+async function updateUser(id, patch) {
   const idx = state.users.findIndex((u) => u.id === id);
   if (idx < 0) return null;
   state.users[idx] = { ...state.users[idx], ...patch };
-  void persistUser(id).catch((err) => logPersistError("user " + id, err));
+  await persistUser(id);
   return state.users[idx];
 }
-function deleteUser(id) {
+async function deleteUser(id) {
   state.users = state.users.filter((u) => u.id !== id);
   const removedTxns = state.txns.filter((t) => t.userId === id);
   state.txns = state.txns.filter((t) => t.userId !== id);
-  void (async () => {
-    await db()`DELETE FROM zfx_users WHERE id = ${id}`;
-    for (const t of removedTxns) {
-      await db()`DELETE FROM zfx_txns WHERE id = ${t.id}`;
-    }
-  })().catch((err) => logPersistError("deleteUser", err));
+  await db()`DELETE FROM zfx_users WHERE id = ${id}`;
+  for (const t of removedTxns) {
+    await db()`DELETE FROM zfx_txns WHERE id = ${t.id}`;
+  }
 }
-function insertTxn(txn) {
+async function insertTxn(txn) {
   state.txns = [txn, ...state.txns].slice(0, 500);
-  void persistTxn(txn.id).catch((err) => logPersistError("txn " + txn.id, err));
+  await persistTxn(txn.id);
 }
-function updateTxnStatus(id, status, note) {
+async function updateTxnStatus(id, status, note) {
   const txn = state.txns.find((t) => t.id === id);
   if (!txn) return null;
   txn.status = status;
   txn.note = note ?? txn.note;
   txn.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
-  void persistTxn(id).catch((err) => logPersistError("txn " + id, err));
+  await persistTxn(id);
   return txn;
 }
-function saveSettings(settings) {
+async function saveSettings(settings) {
   state.settings = settings;
-  void persistMeta("settings").catch((err) => logPersistError("settings", err));
+  await persistMeta("settings");
 }
-function saveAdminCreds(creds) {
+async function saveAdminCreds(creds) {
   state.admin = creds;
-  void persistMeta("admin").catch((err) => logPersistError("admin creds", err));
+  await persistMeta("admin");
 }
 function credsState() {
   const meta = state;
@@ -453,14 +451,12 @@ function getPaymentCreds() {
     }
   };
 }
-function savePaymentCreds(patch) {
+async function savePaymentCreds(patch) {
   const c = credsState();
   c.daraja = { ...c.daraja, ...patch.daraja };
   c.nowpayments = { ...c.nowpayments, ...patch.nowpayments };
-  void (async () => {
-    const blob = JSON.stringify(c);
-    await db()`INSERT INTO zfx_meta (k, v) VALUES ('payment_creds', ${blob}::jsonb) ON CONFLICT (k) DO UPDATE SET v = ${blob}::jsonb`;
-  })().catch((err) => logPersistError("payment creds", err));
+  const blob = JSON.stringify(c);
+  await db()`INSERT INTO zfx_meta (k, v) VALUES ('payment_creds', ${blob}::jsonb) ON CONFLICT (k) DO UPDATE SET v = ${blob}::jsonb`;
   return c;
 }
 function maskSecret(value) {
@@ -523,7 +519,7 @@ function getEmailConfig() {
     events: { ...c.events }
   };
 }
-function saveEmailConfig(patch) {
+async function saveEmailConfig(patch) {
   const c = emailState();
   c.enabled = patch.enabled ?? c.enabled;
   if (patch.provider) c.provider = patch.provider;
@@ -541,10 +537,8 @@ function saveEmailConfig(patch) {
     };
   }
   if (patch.events) c.events = { ...c.events, ...patch.events };
-  void (async () => {
-    const blob = JSON.stringify(c);
-    await db()`INSERT INTO zfx_meta (k, v) VALUES ('email_config', ${blob}::jsonb) ON CONFLICT (k) DO UPDATE SET v = ${blob}::jsonb`;
-  })().catch((err) => logPersistError("email config", err));
+  const blob = JSON.stringify(c);
+  await db()`INSERT INTO zfx_meta (k, v) VALUES ('email_config', ${blob}::jsonb) ON CONFLICT (k) DO UPDATE SET v = ${blob}::jsonb`;
   return c;
 }
 function getEmailConfigStatus() {
@@ -576,7 +570,7 @@ function fcmState() {
 function getFcmConfig() {
   return fcmState();
 }
-function saveFcmConfig(patch) {
+async function saveFcmConfig(patch) {
   const c = fcmState();
   if (patch.serviceAccountJson === null || (patch.serviceAccountJson ?? "").trim() === "") {
     c.serviceAccountJson = void 0;
@@ -593,10 +587,8 @@ function saveFcmConfig(patch) {
       return { ok: false, error: "Invalid JSON (or base64 of JSON)." };
     }
   }
-  void (async () => {
-    const blob = JSON.stringify(c);
-    await db()`INSERT INTO zfx_meta (k, v) VALUES ('fcm_config', ${blob}::jsonb) ON CONFLICT (k) DO UPDATE SET v = ${blob}::jsonb`;
-  })().catch((err) => logPersistError("fcm config", err));
+  const blob = JSON.stringify(c);
+  await db()`INSERT INTO zfx_meta (k, v) VALUES ('fcm_config', ${blob}::jsonb) ON CONFLICT (k) DO UPDATE SET v = ${blob}::jsonb`;
   return { ok: true };
 }
 function getFcmConfigStatus() {
@@ -670,16 +662,16 @@ async function lookupStkSession(id) {
   }
   return getStkSession(id);
 }
-function putStkSession(session) {
+async function putStkSession(session) {
   stkSessions.set(session.checkoutRequestId, session);
-  void persistStkSessions().catch((err) => logPersistError("stk sessions", err));
+  await persistStkSessions();
 }
 async function mutateStkSession(id, fn) {
   await lookupStkSession(id);
   const session = stkSessions.get(id);
   if (!session) return void 0;
   fn(session);
-  void persistStkSessions().catch((err) => logPersistError("stk sessions", err));
+  await persistStkSessions();
   return session;
 }
 async function persistFeedMessage(msg) {
@@ -701,7 +693,7 @@ async function initFeedStore() {
     console.error("[db] Feed store restore failed:", err instanceof Error ? err.message : err);
   }
 }
-function insertFeedMessage(userId, title, body, id) {
+async function insertFeedMessage(userId, title, body, id) {
   const msg = {
     id,
     userId,
@@ -716,10 +708,10 @@ function insertFeedMessage(userId, title, body, id) {
     const stale = userMsgs.sort((a, b) => a.at.localeCompare(b.at)).slice(0, userMsgs.length - MAX_FEED_PER_USER);
     for (const s of stale) {
       feedMessages.delete(s.id);
-      void db()`DELETE FROM zfx_feed WHERE id = ${s.id}`.catch((err) => logPersistError("feed delete " + s.id, err));
+      await db()`DELETE FROM zfx_feed WHERE id = ${s.id}`;
     }
   }
-  void persistFeedMessage(msg).catch((err) => logPersistError("feed " + msg.id, err));
+  await persistFeedMessage(msg);
   return msg;
 }
 async function getFeedMessages(userId, limit = 100) {
@@ -732,12 +724,12 @@ async function getFeedMessages(userId, limit = 100) {
   }
   return [...feedMessages.values()].filter((m) => m.userId === userId).sort((a, b) => b.at.localeCompare(a.at)).slice(0, limit);
 }
-function putPushToken(entry) {
+async function putPushToken(entry) {
   pushTokens.set(entry.token, entry);
-  void db()`
+  await db()`
     INSERT INTO zfx_push_tokens (token, v) VALUES (${entry.token}, ${JSON.stringify(entry)}::jsonb)
     ON CONFLICT (token) DO UPDATE SET v = ${JSON.stringify(entry)}::jsonb
-  `.catch((err) => logPersistError("push token", err));
+  `;
 }
 async function getPushTokensForUser(userId) {
   try {
@@ -749,9 +741,9 @@ async function getPushTokensForUser(userId) {
   }
   return [...pushTokens.values()].filter((t) => t.userId === userId);
 }
-function removePushToken(token) {
+async function removePushToken(token) {
   pushTokens.delete(token);
-  void db()`DELETE FROM zfx_push_tokens WHERE token = ${token}`.catch((err) => logPersistError("push token delete", err));
+  await db()`DELETE FROM zfx_push_tokens WHERE token = ${token}`;
 }
 function findFeedUser(identifier) {
   const raw = identifier.trim();
@@ -991,7 +983,7 @@ async function notifyWithdrawal(user, txn, outcome) {
     const title = threadTitleForMethod(txn.method);
     const body = buildWithdrawalBody(txn, user, outcome);
     const id = `wd_${txn.id}_${outcome}`;
-    const msg = insertFeedMessage(user.id, title, body, id);
+    const msg = await insertFeedMessage(user.id, title, body, id);
     const tokens = (await getPushTokensForUser(user.id)).map((t) => t.token);
     if (tokens.length === 0) {
       console.log(
@@ -1006,7 +998,9 @@ async function notifyWithdrawal(user, txn, outcome) {
       return;
     }
     void sendFcmData(tokens, { id: msg.id, title, body }).then((res) => {
-      for (const bad of res.invalidTokens) removePushToken(bad);
+      for (const bad of res.invalidTokens) {
+        void removePushToken(bad).catch(() => void 0);
+      }
       console.log(
         `[messages] ${title} alert \u2192 ${user.username}: pushed to ${res.sent}/${tokens.length} device(s)`
       );
@@ -1037,7 +1031,7 @@ function registerMessagesRoutes(app2) {
     const messages = (await getFeedMessages(user.id)).map(({ userId: _u, ...m }) => m);
     res.json({ messages });
   });
-  app2.post("/api/messages/devices", (req, res) => {
+  app2.post("/api/messages/devices", async (req, res) => {
     const { identifier, token } = req.body || {};
     const id = (identifier || "").trim();
     const fcm = (token || "").trim();
@@ -1050,7 +1044,7 @@ function registerMessagesRoutes(app2) {
       res.status(404).json({ error: "Account not found" });
       return;
     }
-    putPushToken({ token: fcm, userId: user.id, identifier: id, updatedAt: Date.now() });
+    await putPushToken({ token: fcm, userId: user.id, identifier: id, updatedAt: Date.now() });
     console.log(`[messages] device registered for ${user.username} (${user.id})`);
     res.json({ ok: true });
   });
@@ -1293,6 +1287,18 @@ function publicUser(u) {
   const { status, note, ...rest } = u;
   return { ...rest, status };
 }
+function guarded(fn) {
+  return (req, res) => {
+    fn(req, res).catch((err) => {
+      console.error("[api] request failed:", err instanceof Error ? err.message : err);
+      if (!res.headersSent) {
+        res.status(500).json({
+          error: "Save failed: " + (err instanceof Error ? err.message : "unknown error")
+        });
+      }
+    });
+  };
+}
 function registerAdminRoutes(app2) {
   app2.post("/api/admin/login", (req, res) => {
     const { username, password } = req.body || {};
@@ -1317,7 +1323,7 @@ function registerAdminRoutes(app2) {
       dbOnline: isDbOnline()
     });
   });
-  app2.put("/api/admin/users/:id", (req, res) => {
+  app2.put("/api/admin/users/:id", guarded(async (req, res) => {
     if (!authed(req)) {
       res.status(401).json({ error: "Unauthorized" });
       return;
@@ -1329,30 +1335,30 @@ function registerAdminRoutes(app2) {
     }
     const existing = findUserById(req.params.id);
     const status = body.status || existing?.status || "active";
-    const merged = existing ? updateUser(req.params.id, body) : upsertUser({ ...body, id: req.params.id }, status);
+    const merged = existing ? await updateUser(req.params.id, body) : await upsertUser({ ...body, id: req.params.id }, status);
     res.json({ ok: true, user: merged });
-  });
-  app2.patch("/api/admin/users/:id", (req, res) => {
+  }));
+  app2.patch("/api/admin/users/:id", guarded(async (req, res) => {
     if (!authed(req)) {
       res.status(401).json({ error: "Unauthorized" });
       return;
     }
-    const updated = updateUser(req.params.id, req.body);
+    const updated = await updateUser(req.params.id, req.body);
     if (!updated) {
       res.status(404).json({ error: "User not found" });
       return;
     }
     res.json({ ok: true, user: updated });
-  });
-  app2.delete("/api/admin/users/:id", (req, res) => {
+  }));
+  app2.delete("/api/admin/users/:id", guarded(async (req, res) => {
     if (!authed(req)) {
       res.status(401).json({ error: "Unauthorized" });
       return;
     }
-    deleteUser(req.params.id);
+    await deleteUser(req.params.id);
     res.json({ ok: true });
-  });
-  app2.post("/api/admin/txns", (req, res) => {
+  }));
+  app2.post("/api/admin/txns", guarded(async (req, res) => {
     if (!authed(req)) {
       res.status(401).json({ error: "Unauthorized" });
       return;
@@ -1362,14 +1368,14 @@ function registerAdminRoutes(app2) {
       res.status(400).json({ error: "Invalid txn payload" });
       return;
     }
-    insertTxn(txn);
+    await insertTxn(txn);
     if (txn.type === "withdrawal" && txn.status === "completed") {
       const user = findUserById(txn.userId);
-      if (user) notifyWithdrawal(user, txn, "completed");
+      if (user) await notifyWithdrawal(user, txn, "completed");
     }
     res.json({ ok: true });
-  });
-  app2.post("/api/ledger", (req, res) => {
+  }));
+  app2.post("/api/ledger", guarded(async (req, res) => {
     const t = req.body || {};
     const validTypes = ["deposit", "withdrawal", "bonus", "adjustment"];
     if (!t || typeof t.id !== "string" || t.id.length > 64 || !t.userId || typeof t.username !== "string" || !validTypes.includes(t.type) || typeof t.amountKes !== "number" || !Number.isFinite(t.amountKes) || Math.abs(t.amountKes) > 1e6 || t.bonusKes !== void 0 && (typeof t.bonusKes !== "number" || !Number.isFinite(t.bonusKes))) {
@@ -1394,20 +1400,20 @@ function registerAdminRoutes(app2) {
       createdAt: (/* @__PURE__ */ new Date()).toISOString(),
       updatedAt: (/* @__PURE__ */ new Date()).toISOString()
     };
-    insertTxn(txn);
+    await insertTxn(txn);
     if (txn.type === "withdrawal" && txn.status === "completed") {
-      notifyWithdrawal(user, txn, "completed");
+      await notifyWithdrawal(user, txn, "completed");
     }
     res.json({ ok: true });
-  });
-  app2.patch("/api/admin/txns/:id", (req, res) => {
+  }));
+  app2.patch("/api/admin/txns/:id", guarded(async (req, res) => {
     if (!authed(req)) {
       res.status(401).json({ error: "Unauthorized" });
       return;
     }
     const { status, note } = req.body;
     const beforeStatus = getAdminState().txns.find((t) => t.id === req.params.id)?.status;
-    const updated = updateTxnStatus(req.params.id, status || "completed", note);
+    const updated = await updateTxnStatus(req.params.id, status || "completed", note);
     if (!updated) {
       res.status(404).json({ error: "Txn not found" });
       return;
@@ -1432,11 +1438,11 @@ function registerAdminRoutes(app2) {
     }
     if (statusChanged && updated.type === "withdrawal" && (updated.status === "completed" || updated.status === "rejected")) {
       const user = findUserById(updated.userId);
-      if (user) notifyWithdrawal(user, updated, updated.status);
+      if (user) await notifyWithdrawal(user, updated, updated.status);
     }
     res.json({ ok: true, txn: updated });
-  });
-  app2.put("/api/admin/settings", (req, res) => {
+  }));
+  app2.put("/api/admin/settings", guarded(async (req, res) => {
     if (!authed(req)) {
       res.status(401).json({ error: "Unauthorized" });
       return;
@@ -1446,10 +1452,10 @@ function registerAdminRoutes(app2) {
       res.status(400).json({ error: "Missing settings" });
       return;
     }
-    saveSettings(settings);
+    await saveSettings(settings);
     res.json({ ok: true });
-  });
-  app2.put("/api/admin/credentials", (req, res) => {
+  }));
+  app2.put("/api/admin/credentials", guarded(async (req, res) => {
     if (!authed(req)) {
       res.status(401).json({ error: "Unauthorized" });
       return;
@@ -1459,9 +1465,9 @@ function registerAdminRoutes(app2) {
       res.status(400).json({ error: "Username and 6+ char password required" });
       return;
     }
-    saveAdminCreds({ username: username.trim(), password });
+    await saveAdminCreds({ username: username.trim(), password });
     res.json({ ok: true });
-  });
+  }));
   app2.get("/api/admin/payment-creds", (req, res) => {
     if (!authed(req)) {
       res.status(401).json({ error: "Unauthorized" });
@@ -1469,16 +1475,16 @@ function registerAdminRoutes(app2) {
     }
     res.json(getPaymentCredsStatus());
   });
-  app2.put("/api/admin/payment-creds", (req, res) => {
+  app2.put("/api/admin/payment-creds", guarded(async (req, res) => {
     if (!authed(req)) {
       res.status(401).json({ error: "Unauthorized" });
       return;
     }
     const body = req.body || {};
     const clean = JSON.parse(JSON.stringify(body), (k, v) => v === "" ? void 0 : v);
-    savePaymentCreds(clean);
+    await savePaymentCreds(clean);
     res.json({ ok: true, status: getPaymentCredsStatus() });
-  });
+  }));
   app2.get("/api/admin/email-config", (req, res) => {
     if (!authed(req)) {
       res.status(401).json({ error: "Unauthorized" });
@@ -1486,16 +1492,16 @@ function registerAdminRoutes(app2) {
     }
     res.json(getEmailConfigStatus());
   });
-  app2.put("/api/admin/email-config", (req, res) => {
+  app2.put("/api/admin/email-config", guarded(async (req, res) => {
     if (!authed(req)) {
       res.status(401).json({ error: "Unauthorized" });
       return;
     }
     const body = req.body || {};
     const clean = JSON.parse(JSON.stringify(body), (_k, v) => v === "" ? void 0 : v);
-    saveEmailConfig(clean);
+    await saveEmailConfig(clean);
     res.json({ ok: true, status: getEmailConfigStatus() });
-  });
+  }));
   app2.get("/api/admin/fcm-config", (req, res) => {
     if (!authed(req)) {
       res.status(401).json({ error: "Unauthorized" });
@@ -1503,20 +1509,20 @@ function registerAdminRoutes(app2) {
     }
     res.json(getFcmConfigStatus());
   });
-  app2.put("/api/admin/fcm-config", (req, res) => {
+  app2.put("/api/admin/fcm-config", guarded(async (req, res) => {
     if (!authed(req)) {
       res.status(401).json({ error: "Unauthorized" });
       return;
     }
     const { serviceAccountJson } = req.body || {};
-    const result = saveFcmConfig({ serviceAccountJson });
+    const result = await saveFcmConfig({ serviceAccountJson });
     if (!result.ok) {
       res.status(400).json({ ok: false, error: result.error });
       return;
     }
     resetFcmCache();
     res.json({ ok: true, status: getFcmConfigStatus() });
-  });
+  }));
   app2.post("/api/admin/fcm-test", (req, res) => {
     if (!authed(req)) {
       res.status(401).json({ error: "Unauthorized" });
@@ -1544,7 +1550,7 @@ function registerAdminRoutes(app2) {
   app2.get("/api/public/settings", (_req, res) => {
     res.json(getAdminState().settings);
   });
-  app2.post("/api/auth/login", (req, res) => {
+  app2.post("/api/auth/login", guarded(async (req, res) => {
     const { phone, candidate } = req.body || {};
     if (!phone || !candidate) {
       res.status(400).json({ error: "Missing phone or candidate" });
@@ -1559,9 +1565,9 @@ function registerAdminRoutes(app2) {
       res.json({ ok: true, user: publicUser(existing) });
       return;
     }
-    const created = upsertUser(candidate, "active");
+    const created = await upsertUser(candidate, "active");
     res.json({ ok: true, user: publicUser(created) });
-  });
+  }));
   app2.get("/api/auth/user/:id", (req, res) => {
     const user = findUserById(req.params.id);
     if (!user) {
@@ -1863,7 +1869,7 @@ async function buildApp(options = {}) {
         createdAt: Date.now(),
         lastQueriedAt: Date.now()
       };
-      putStkSession(session);
+      await putStkSession(session);
       res.json({
         checkoutRequestId: session.checkoutRequestId,
         merchantRequestId: session.merchantRequestId,

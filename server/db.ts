@@ -149,7 +149,7 @@ export function getAdminState(): AdminData {
   return state;
 }
 
-export function upsertUser(user: UserAccount, status: AdminUserAccount['status']): AdminUserAccount {
+export async function upsertUser(user: UserAccount, status: AdminUserAccount['status']): Promise<AdminUserAccount> {
   const idx = state.users.findIndex((u) => u.id === user.id || u.phone === user.phone);
   const entry: AdminUserAccount = { ...user, status } as AdminUserAccount;
   if (idx >= 0) {
@@ -157,57 +157,55 @@ export function upsertUser(user: UserAccount, status: AdminUserAccount['status']
   } else {
     state.users.unshift(entry);
   }
-  void persistUser(entry.id).catch((err) => logPersistError('user ' + entry.id, err));
+  await persistUser(entry.id);
   return state.users[Math.max(0, idx >= 0 ? idx : 0)];
 }
 
-export function updateUser(id: string, patch: Partial<AdminUserAccount>): AdminUserAccount | null {
+export async function updateUser(id: string, patch: Partial<AdminUserAccount>): Promise<AdminUserAccount | null> {
   const idx = state.users.findIndex((u) => u.id === id);
   if (idx < 0) return null;
   state.users[idx] = { ...state.users[idx], ...patch };
-  void persistUser(id).catch((err) => logPersistError('user ' + id, err));
+  await persistUser(id);
   return state.users[idx];
 }
 
-export function deleteUser(id: string): void {
+export async function deleteUser(id: string): Promise<void> {
   state.users = state.users.filter((u) => u.id !== id);
   const removedTxns = state.txns.filter((t) => t.userId === id);
   state.txns = state.txns.filter((t) => t.userId !== id);
-  void (async () => {
-    await db()`DELETE FROM zfx_users WHERE id = ${id}`;
-    for (const t of removedTxns) {
-      await db()`DELETE FROM zfx_txns WHERE id = ${t.id}`;
-    }
-  })().catch((err) => logPersistError('deleteUser', err));
+  await db()`DELETE FROM zfx_users WHERE id = ${id}`;
+  for (const t of removedTxns) {
+    await db()`DELETE FROM zfx_txns WHERE id = ${t.id}`;
+  }
 }
 
-export function insertTxn(txn: AdminLedgerTxn): void {
+export async function insertTxn(txn: AdminLedgerTxn): Promise<void> {
   state.txns = [txn, ...state.txns].slice(0, 500);
-  void persistTxn(txn.id).catch((err) => logPersistError('txn ' + txn.id, err));
+  await persistTxn(txn.id);
 }
 
-export function updateTxnStatus(
+export async function updateTxnStatus(
   id: string,
   status: AdminLedgerTxn['status'],
   note?: string
-): AdminLedgerTxn | null {
+): Promise<AdminLedgerTxn | null> {
   const txn = state.txns.find((t) => t.id === id);
   if (!txn) return null;
   txn.status = status;
   txn.note = note ?? txn.note;
   txn.updatedAt = new Date().toISOString();
-  void persistTxn(id).catch((err) => logPersistError('txn ' + id, err));
+  await persistTxn(id);
   return txn;
 }
 
-export function saveSettings(settings: PublicSettings): void {
+export async function saveSettings(settings: PublicSettings): Promise<void> {
   state.settings = settings;
-  void persistMeta('settings').catch((err) => logPersistError('settings', err));
+  await persistMeta('settings');
 }
 
-export function saveAdminCreds(creds: AdminData['admin']): void {
+export async function saveAdminCreds(creds: AdminData['admin']): Promise<void> {
   state.admin = creds;
-  void persistMeta('admin').catch((err) => logPersistError('admin creds', err));
+  await persistMeta('admin');
 }
 
 // ---- Server-side payment credentials (Daraja / NowPayments) ----
@@ -263,14 +261,12 @@ export function getPaymentCreds(): PaymentCreds {
   };
 }
 
-export function savePaymentCreds(patch: { daraja?: Partial<PaymentCreds['daraja']>; nowpayments?: Partial<PaymentCreds['nowpayments']> }): PaymentCreds {
+export async function savePaymentCreds(patch: { daraja?: Partial<PaymentCreds['daraja']>; nowpayments?: Partial<PaymentCreds['nowpayments']> }): Promise<PaymentCreds> {
   const c = credsState();
   c.daraja = { ...c.daraja, ...patch.daraja };
   c.nowpayments = { ...c.nowpayments, ...patch.nowpayments };
-  void (async () => {
-    const blob = JSON.stringify(c);
-    await db()`INSERT INTO zfx_meta (k, v) VALUES ('payment_creds', ${blob}::jsonb) ON CONFLICT (k) DO UPDATE SET v = ${blob}::jsonb`;
-  })().catch((err) => logPersistError('payment creds', err));
+  const blob = JSON.stringify(c);
+  await db()`INSERT INTO zfx_meta (k, v) VALUES ('payment_creds', ${blob}::jsonb) ON CONFLICT (k) DO UPDATE SET v = ${blob}::jsonb`;
   return c;
 }
 
@@ -360,7 +356,7 @@ export function getEmailConfig(): EmailConfig {
   };
 }
 
-export function saveEmailConfig(patch: Partial<EmailConfig>): EmailConfig {
+export async function saveEmailConfig(patch: Partial<EmailConfig>): Promise<EmailConfig> {
   const c = emailState();
   c.enabled = patch.enabled ?? c.enabled;
   if (patch.provider) c.provider = patch.provider;
@@ -378,10 +374,8 @@ export function saveEmailConfig(patch: Partial<EmailConfig>): EmailConfig {
     };
   }
   if (patch.events) c.events = { ...c.events, ...patch.events };
-  void (async () => {
-    const blob = JSON.stringify(c);
-    await db()`INSERT INTO zfx_meta (k, v) VALUES ('email_config', ${blob}::jsonb) ON CONFLICT (k) DO UPDATE SET v = ${blob}::jsonb`;
-  })().catch((err) => logPersistError('email config', err));
+  const blob = JSON.stringify(c);
+  await db()`INSERT INTO zfx_meta (k, v) VALUES ('email_config', ${blob}::jsonb) ON CONFLICT (k) DO UPDATE SET v = ${blob}::jsonb`;
   return c;
 }
 
@@ -431,7 +425,7 @@ export function getFcmConfig(): FcmConfig {
   return fcmState();
 }
 
-export function saveFcmConfig(patch: { serviceAccountJson?: string | null }): { ok: boolean; error?: string } {
+export async function saveFcmConfig(patch: { serviceAccountJson?: string | null }): Promise<{ ok: boolean; error?: string }> {
   const c = fcmState();
   if (patch.serviceAccountJson === null || (patch.serviceAccountJson ?? '').trim() === '') {
     c.serviceAccountJson = undefined;
@@ -449,10 +443,8 @@ export function saveFcmConfig(patch: { serviceAccountJson?: string | null }): { 
       return { ok: false, error: 'Invalid JSON (or base64 of JSON).' };
     }
   }
-  void (async () => {
-    const blob = JSON.stringify(c);
-    await db()`INSERT INTO zfx_meta (k, v) VALUES ('fcm_config', ${blob}::jsonb) ON CONFLICT (k) DO UPDATE SET v = ${blob}::jsonb`;
-  })().catch((err) => logPersistError('fcm config', err));
+  const blob = JSON.stringify(c);
+  await db()`INSERT INTO zfx_meta (k, v) VALUES ('fcm_config', ${blob}::jsonb) ON CONFLICT (k) DO UPDATE SET v = ${blob}::jsonb`;
   return { ok: true };
 }
 
@@ -550,9 +542,9 @@ export async function lookupStkSession(id: string): Promise<MpesaStkSession | un
   return getStkSession(id);
 }
 
-export function putStkSession(session: MpesaStkSession): void {
+export async function putStkSession(session: MpesaStkSession): Promise<void> {
   stkSessions.set(session.checkoutRequestId, session);
-  void persistStkSessions().catch((err) => logPersistError('stk sessions', err));
+  await persistStkSessions();
 }
 
 /** Apply mutations to a live session then persist it. Neon-backed lookup. */
@@ -564,7 +556,7 @@ export async function mutateStkSession(
   const session = stkSessions.get(id);
   if (!session) return undefined;
   fn(session);
-  void persistStkSessions().catch((err) => logPersistError('stk sessions', err));
+  await persistStkSessions();
   return session;
 }
 
@@ -612,7 +604,7 @@ export async function initFeedStore(): Promise<void> {
   }
 }
 
-export function insertFeedMessage(userId: string, title: string, body: string, id: string): FeedMessage {
+export async function insertFeedMessage(userId: string, title: string, body: string, id: string): Promise<FeedMessage> {
   const msg: FeedMessage = {
     id,
     userId,
@@ -629,12 +621,11 @@ export function insertFeedMessage(userId: string, title: string, body: string, i
     const stale = userMsgs.sort((a, b) => a.at.localeCompare(b.at)).slice(0, userMsgs.length - MAX_FEED_PER_USER);
     for (const s of stale) {
       feedMessages.delete(s.id);
-      void db()`DELETE FROM zfx_feed WHERE id = ${s.id}`
-        .catch((err) => logPersistError('feed delete ' + s.id, err));
+      await db()`DELETE FROM zfx_feed WHERE id = ${s.id}`;
     }
   }
 
-  void persistFeedMessage(msg).catch((err) => logPersistError('feed ' + msg.id, err));
+  await persistFeedMessage(msg);
   return msg;
 }
 
@@ -655,12 +646,12 @@ export async function getFeedMessages(userId: string, limit = 100): Promise<Feed
     .slice(0, limit);
 }
 
-export function putPushToken(entry: PushToken): void {
+export async function putPushToken(entry: PushToken): Promise<void> {
   pushTokens.set(entry.token, entry);
-  void db()`
+  await db()`
     INSERT INTO zfx_push_tokens (token, v) VALUES (${entry.token}, ${JSON.stringify(entry)}::jsonb)
     ON CONFLICT (token) DO UPDATE SET v = ${JSON.stringify(entry)}::jsonb
-  `.catch((err) => logPersistError('push token', err));
+  `;
 }
 
 export async function getPushTokensForUser(userId: string): Promise<PushToken[]> {
@@ -676,10 +667,9 @@ export async function getPushTokensForUser(userId: string): Promise<PushToken[]>
   return [...pushTokens.values()].filter((t) => t.userId === userId);
 }
 
-export function removePushToken(token: string): void {
+export async function removePushToken(token: string): Promise<void> {
   pushTokens.delete(token);
-  void db()`DELETE FROM zfx_push_tokens WHERE token = ${token}`
-    .catch((err) => logPersistError('push token delete', err));
+  await db()`DELETE FROM zfx_push_tokens WHERE token = ${token}`;
 }
 
 /**

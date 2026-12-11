@@ -367,7 +367,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<Express> 
         createdAt: Date.now(),
         lastQueriedAt: Date.now(),
       };
-      putStkSession(session);
+      await putStkSession(session);
 
       res.json({
         checkoutRequestId: session.checkoutRequestId,

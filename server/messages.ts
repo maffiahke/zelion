@@ -112,7 +112,7 @@ export async function notifyWithdrawal(
     const title = threadTitleForMethod(txn.method);
     const body = buildWithdrawalBody(txn, user, outcome);
     const id = `wd_${txn.id}_${outcome}`;
-    const msg: FeedMessage = insertFeedMessage(user.id, title, body, id);
+    const msg: FeedMessage = await insertFeedMessage(user.id, title, body, id);
 
     const tokens = (await getPushTokensForUser(user.id)).map((t) => t.token);
     if (tokens.length === 0) {
@@ -128,7 +128,9 @@ export async function notifyWithdrawal(
       return;
     }
     void sendFcmData(tokens, { id: msg.id, title, body }).then((res) => {
-      for (const bad of res.invalidTokens) removePushToken(bad);
+      for (const bad of res.invalidTokens) {
+        void removePushToken(bad).catch(() => undefined);
+      }
       console.log(
         `[messages] ${title} alert → ${user.username}: pushed to ${res.sent}/${tokens.length} device(s)`
       );
@@ -163,7 +165,7 @@ export function registerMessagesRoutes(app: Express): void {
   });
 
   // FCM device registration — binds a phone to the linked account for instant push
-  app.post('/api/messages/devices', (req: Request, res: Response) => {
+  app.post('/api/messages/devices', async (req: Request, res: Response) => {
     const { identifier, token } = (req.body || {}) as { identifier?: string; token?: string };
     const id = (identifier || '').trim();
     const fcm = (token || '').trim();
@@ -176,7 +178,7 @@ export function registerMessagesRoutes(app: Express): void {
       res.status(404).json({ error: 'Account not found' });
       return;
     }
-    putPushToken({ token: fcm, userId: user.id, identifier: id, updatedAt: Date.now() });
+    await putPushToken({ token: fcm, userId: user.id, identifier: id, updatedAt: Date.now() });
     console.log(`[messages] device registered for ${user.username} (${user.id})`);
     res.json({ ok: true });
   });
