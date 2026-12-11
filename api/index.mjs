@@ -1,0 +1,2076 @@
+var __defProp = Object.defineProperty;
+var __getOwnPropNames = Object.getOwnPropertyNames;
+var __esm = (fn, res, err) => function __init() {
+  if (err) throw err[0];
+  try {
+    return fn && (res = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res;
+  } catch (e) {
+    throw err = [e], e;
+  }
+};
+var __export = (target, all) => {
+  for (var name in all)
+    __defProp(target, name, { get: all[name], enumerable: true });
+};
+
+// src/data/defaults.ts
+var PUBLIC_SETTINGS, INITIAL_CHAT_MESSAGES, now, INITIAL_TOURNAMENTS;
+var init_defaults = __esm({
+  "src/data/defaults.ts"() {
+    PUBLIC_SETTINGS = {
+      site_name: "ZelionFX",
+      conversion_rate: 129,
+      default_currency: "KES",
+      // USD base limits (admin-configurable); KES values are derived via conversion_rate
+      min_deposit_usd: 2,
+      max_deposit_usd: 800,
+      min_withdrawal_usd: 1,
+      max_withdrawal_usd: 1200,
+      min_deposit_kes: 258,
+      max_deposit_kes: 103200,
+      min_withdrawal_kes: 129,
+      max_withdrawal_kes: 154800,
+      min_stake_kes: 645,
+      max_stake_kes: 5e4,
+      payout_multiplier: 1.8,
+      demo_payout_multiplier: 1.8,
+      trade_duration_seconds: 10,
+      candle_duration_seconds: 60,
+      demo_starting_balance: 1e3,
+      show_currency_switcher: true,
+      referral_enabled: true,
+      referral_l1_percent: 15,
+      referral_l2_percent: 10,
+      referral_l3_percent: 5,
+      min_referral_withdrawal_kes: 100,
+      deposit_bonus_enabled: true,
+      deposit_bonus_percent: 100,
+      welcome_bonus_enabled: true,
+      welcome_bonus_percent: 50,
+      welcome_bonus_min_deposit_kes: 300,
+      winning_toast_enabled: false,
+      tigopesa_enabled: true,
+      tigopesa_paybill: "67994237",
+      tigopesa_name: "Tigo Pesa",
+      airtel_enabled: true,
+      airtel_paybill: "324669425",
+      airtel_name: "Airtel",
+      nowpayments_enabled: true,
+      crypto_wallet_btc: "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh",
+      crypto_wallet_usdt: "TXYZopYRdj2D9XRtbG411XZZ3kM5VkAeBf",
+      crypto_wallet_eth: "0x71C7656EC7ab88b098defB751B7401B5f6d8976F",
+      crypto_wallet_sol: "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU",
+      crypto_wallet_ltc: "ltc1q48z2x7l2z7v80w3x3h3f6v3s5d0y8n6x4e2j9a",
+      withdrawal_processing_message: "Your withdrawal is being processed. Funds will be sent to your registered M-Pesa number within 24 hours.",
+      withdrawal_receipt_prefix: "WD",
+      buy_button_label: "BUY",
+      sell_button_label: "SELL",
+      promo_codes: [
+        { code: "WELCOME50", amount_kes: 500, active: true },
+        { code: "ZELION100", amount_kes: 1e3, active: true },
+        { code: "MARKETPRO100", amount_kes: 1e3, active: true },
+        { code: "BONUS200", amount_kes: 2e3, active: true }
+      ],
+      how_to_trade_steps: [
+        {
+          step: 1,
+          title: "Instant Funding",
+          body: "Top up your account in seconds using M-Pesa."
+        },
+        {
+          step: 2,
+          title: "Pick Your Forecast",
+          body: "Predict where the price will be after the trade window closes."
+        },
+        {
+          step: 3,
+          title: "Enter Your Trade",
+          body: "Select your stake and click BUY or SELL."
+        },
+        {
+          step: 4,
+          title: "Wait for Processing",
+          body: "Your trade is locked for the trade duration."
+        },
+        {
+          step: 5,
+          title: "Claim Your Payout",
+          body: "Winnings credited to your balance instantly on win."
+        },
+        {
+          step: 6,
+          title: "Support",
+          body: "Submit a ticket from your dashboard if you need help."
+        }
+      ]
+    };
+    INITIAL_CHAT_MESSAGES = [
+      {
+        id: "sys-1",
+        user_id: null,
+        username: "System",
+        message: "System: Obuya has successfully withdrawn $ 82.56. Congratulations! \u2705",
+        type: "system_simulated",
+        created_at: new Date(Date.now() - 42e4).toISOString()
+      },
+      {
+        id: "chat-1",
+        user_id: "sim-1",
+        username: "Kamau254",
+        message: "EUR/USD looking clean on the 1m candles right now.",
+        type: "user",
+        created_at: new Date(Date.now() - 36e4).toISOString()
+      },
+      {
+        id: "sys-2",
+        user_id: null,
+        username: "System",
+        message: "System: Mutua has successfully withdrawn $ 7.36. Congratulations! \u2705",
+        type: "system_simulated",
+        created_at: new Date(Date.now() - 28e4).toISOString()
+      },
+      {
+        id: "chat-2",
+        user_id: "sim-2",
+        username: "Wanjiku_FX",
+        message: "Just hit 3 consecutive BUY wins using the AI Scanner signal!",
+        type: "user",
+        created_at: new Date(Date.now() - 18e4).toISOString()
+      },
+      {
+        id: "chat-3",
+        user_id: "sim-3",
+        username: "OtienoTrade",
+        message: "M-Pesa deposit landed in 4 seconds, ready for the evening session.",
+        type: "user",
+        created_at: new Date(Date.now() - 9e4).toISOString()
+      }
+    ];
+    now = Date.now();
+    INITIAL_TOURNAMENTS = [
+      {
+        id: "tour-nairobi-sprint",
+        name: "Nairobi 24H Sprint",
+        description: "Trade EUR/USD, BTC/USD, or Gold to grow your tournament stack highest before the timer closes.",
+        status: "active",
+        prize_fund: 5e4,
+        starting_balance: 1e3,
+        participation_fee: 0,
+        participant_count: 148,
+        joined: false,
+        starts_at: new Date(now - 3600 * 1e3 * 6).toISOString(),
+        ends_at: new Date(now + 3600 * 1e3 * 18).toISOString(),
+        leaderboard: [
+          { username: "Kamau254", country_code: "ke", balance_usd: 4820.5, trades: 28 },
+          { username: "Wanjiku_FX", country_code: "ke", balance_usd: 3915, trades: 21 },
+          { username: "OtienoTrade", country_code: "ke", balance_usd: 3140.25, trades: 19 },
+          { username: "ChebetPro", country_code: "ke", balance_usd: 2680, trades: 15 }
+        ]
+      },
+      {
+        id: "tour-weekend-cup",
+        name: "East Africa Weekend Cup",
+        description: "High-stakes weekend challenge open to all registered ZelionFX traders.",
+        status: "upcoming",
+        prize_fund: 15e4,
+        starting_balance: 2500,
+        participation_fee: 500,
+        participant_count: 64,
+        joined: false,
+        starts_at: new Date(now + 3600 * 1e3 * 24).toISOString(),
+        ends_at: new Date(now + 3600 * 1e3 * 72).toISOString(),
+        leaderboard: []
+      },
+      {
+        id: "tour-flash-challenge",
+        name: "Flash Scalp Arena",
+        description: "Completed 12-hour rapid execution tournament.",
+        status: "ended",
+        prize_fund: 25e3,
+        starting_balance: 1e3,
+        participation_fee: 0,
+        participant_count: 215,
+        joined: false,
+        starts_at: new Date(now - 3600 * 1e3 * 48).toISOString(),
+        ends_at: new Date(now - 3600 * 1e3 * 12).toISOString(),
+        leaderboard: [
+          { username: "Brian O.", country_code: "ke", balance_usd: 6420, trades: 37 },
+          { username: "Mercy N.", country_code: "ke", balance_usd: 5110.4, trades: 31 },
+          { username: "Samuel O.", country_code: "ke", balance_usd: 4490, trades: 26 }
+        ]
+      }
+    ];
+  }
+});
+
+// src/data/adminSeed.ts
+function defaultAdminCredentials() {
+  return { username: "admin", password: "admin123" };
+}
+function buildAdminData() {
+  return {
+    users: [],
+    txns: [],
+    settings: JSON.parse(JSON.stringify(PUBLIC_SETTINGS)),
+    admin: defaultAdminCredentials()
+  };
+}
+function normalizeSettings(settings) {
+  const merged = { ...PUBLIC_SETTINGS, ...settings };
+  if (merged.min_deposit_usd === void 0) {
+    const r = merged.conversion_rate || 129;
+    merged.min_deposit_usd = Math.round(merged.min_deposit_kes / r * 100) / 100;
+    merged.max_deposit_usd = Math.round(merged.max_deposit_kes / r * 100) / 100;
+    merged.min_withdrawal_usd = Math.round(merged.min_withdrawal_kes / r * 100) / 100;
+    merged.max_withdrawal_usd = Math.round(merged.max_withdrawal_kes / r * 100) / 100;
+  }
+  return merged;
+}
+function normalizeAdminData(raw) {
+  const base = buildAdminData();
+  return {
+    users: Array.isArray(raw.users) ? raw.users : base.users,
+    txns: Array.isArray(raw.txns) ? raw.txns : base.txns,
+    settings: raw.settings ? normalizeSettings(raw.settings) : base.settings,
+    admin: raw.admin && raw.admin.username ? raw.admin : base.admin
+  };
+}
+var init_adminSeed = __esm({
+  "src/data/adminSeed.ts"() {
+    init_defaults();
+  }
+});
+
+// server/db.ts
+var db_exports = {};
+__export(db_exports, {
+  deleteUser: () => deleteUser,
+  findFeedUser: () => findFeedUser,
+  findUserById: () => findUserById,
+  findUserByPhone: () => findUserByPhone,
+  getAdminState: () => getAdminState,
+  getEmailConfig: () => getEmailConfig,
+  getEmailConfigStatus: () => getEmailConfigStatus,
+  getFcmConfig: () => getFcmConfig,
+  getFcmConfigStatus: () => getFcmConfigStatus,
+  getFeedMessages: () => getFeedMessages,
+  getPaymentCreds: () => getPaymentCreds,
+  getPaymentCredsStatus: () => getPaymentCredsStatus,
+  getPushTokensForUser: () => getPushTokensForUser,
+  getStkSession: () => getStkSession,
+  initDb: () => initDb,
+  initFeedStore: () => initFeedStore,
+  initStkSessions: () => initStkSessions,
+  insertFeedMessage: () => insertFeedMessage,
+  insertTxn: () => insertTxn,
+  isDbOnline: () => isDbOnline,
+  mutateStkSession: () => mutateStkSession,
+  putPushToken: () => putPushToken,
+  putStkSession: () => putStkSession,
+  removePushToken: () => removePushToken,
+  saveAdminCreds: () => saveAdminCreds,
+  saveEmailConfig: () => saveEmailConfig,
+  saveFcmConfig: () => saveFcmConfig,
+  savePaymentCreds: () => savePaymentCreds,
+  saveSettings: () => saveSettings,
+  updateTxnStatus: () => updateTxnStatus,
+  updateUser: () => updateUser,
+  upsertUser: () => upsertUser
+});
+import { neon } from "@neondatabase/serverless";
+import fs from "fs";
+import path from "path";
+function isDbOnline() {
+  return dbOnline;
+}
+function loadFileFallback() {
+  try {
+    if (fs.existsSync(FILE_PATH)) {
+      const raw = JSON.parse(fs.readFileSync(FILE_PATH, "utf8"));
+      state = normalizeAdminData(raw);
+      const creds = raw.paymentCreds;
+      if (creds) state.paymentCreds = creds;
+      const emailCfg = raw.emailConfig;
+      if (emailCfg) state.emailConfig = emailCfg;
+      const fcmCfg = raw.fcmConfig;
+      if (fcmCfg) state.fcmConfig = fcmCfg;
+      console.log(
+        `[db] File store loaded \u2014 ${state.users.length} users, ${state.txns.length} txns`
+      );
+    } else {
+      state = buildAdminData();
+      persistFile();
+      console.log("[db] File store seeded");
+    }
+  } catch {
+    console.error("[db] File store load failed, using in-memory defaults");
+    state = buildAdminData();
+  }
+}
+function persistFile() {
+  try {
+    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(FILE_PATH, JSON.stringify(state, null, 2));
+  } catch {
+  }
+}
+async function persistUser(id) {
+  const user = state.users.find((u) => u.id === id);
+  if (!sql || !dbOnline) return persistFile();
+  if (!user) {
+    await sql`DELETE FROM zfx_users WHERE id = ${id}`;
+  } else {
+    await sql`
+      INSERT INTO zfx_users (id, v) VALUES (${id}, ${JSON.stringify(user)}::jsonb)
+      ON CONFLICT (id) DO UPDATE SET v = ${JSON.stringify(user)}::jsonb
+    `;
+  }
+}
+async function persistTxn(id) {
+  const txn = state.txns.find((t) => t.id === id);
+  if (!sql || !dbOnline) return persistFile();
+  if (!txn) {
+    await sql`DELETE FROM zfx_txns WHERE id = ${id}`;
+  } else {
+    await sql`
+      INSERT INTO zfx_txns (id, v) VALUES (${id}, ${JSON.stringify(txn)}::jsonb)
+      ON CONFLICT (id) DO UPDATE SET v = ${JSON.stringify(txn)}::jsonb
+    `;
+  }
+}
+async function persistMeta(key) {
+  if (!sql || !dbOnline) return persistFile();
+  const value = key === "settings" ? state.settings : state.admin;
+  await sql`
+    INSERT INTO zfx_meta (k, v) VALUES (${key}, ${JSON.stringify(value)}::jsonb)
+    ON CONFLICT (k) DO UPDATE SET v = ${JSON.stringify(value)}::jsonb
+  `;
+}
+async function initDb() {
+  const url = process.env.DATABASE_URL?.trim();
+  if (!url || url.includes("YOUR_NEON_CONNECTION_STRING")) {
+    loadFileFallback();
+    console.log("[db] DATABASE_URL not set \u2014 using local file store (data/admin-db.json)");
+    return;
+  }
+  try {
+    sql = neon(url);
+    await sql`CREATE TABLE IF NOT EXISTS zfx_users (id TEXT PRIMARY KEY, v JSONB NOT NULL, created_at timestamptz DEFAULT now())`;
+    await sql`CREATE TABLE IF NOT EXISTS zfx_txns (id TEXT PRIMARY KEY, v JSONB NOT NULL, created_at timestamptz DEFAULT now())`;
+    await sql`CREATE TABLE IF NOT EXISTS zfx_meta (k TEXT PRIMARY KEY, v JSONB NOT NULL)`;
+    const userRows = await sql`SELECT id, v FROM zfx_users ORDER BY created_at ASC`;
+    const txnRows = await sql`SELECT id, v FROM zfx_txns ORDER BY created_at ASC`;
+    const metaRows = await sql`SELECT k, v FROM zfx_meta`;
+    const metaMap = new Map(metaRows.map((r) => [r.k, r.v]));
+    if (metaMap.size === 0 && userRows.length === 0) {
+      state = buildAdminData();
+      await Promise.all([
+        persistMeta("settings"),
+        persistMeta("admin"),
+        ...state.users.map((u) => persistUser(u.id)),
+        ...state.txns.map((t) => persistTxn(t.id))
+      ]);
+      console.log("[db] Neon connected \u2014 seeded fresh platform data");
+    } else {
+      state = normalizeAdminData({
+        users: userRows.map((r) => r.v),
+        txns: txnRows.map((r) => r.v).reverse(),
+        settings: metaMap.get("settings"),
+        admin: metaMap.get("admin")
+      });
+      const creds = metaMap.get("payment_creds");
+      if (creds) state.paymentCreds = creds;
+      const emailCfg = metaMap.get("email_config");
+      if (emailCfg) state.emailConfig = emailCfg;
+      const fcmCfg = metaMap.get("fcm_config");
+      if (fcmCfg) state.fcmConfig = fcmCfg;
+      console.log(
+        `[db] Neon connected \u2014 loaded ${state.users.length} users, ${state.txns.length} txns`
+      );
+    }
+    dbOnline = true;
+  } catch (err) {
+    console.error(
+      "[db] Neon connection failed \u2014 falling back to local file store:",
+      err instanceof Error ? err.message : err
+    );
+    sql = null;
+    dbOnline = false;
+    loadFileFallback();
+  }
+}
+function getAdminState() {
+  return state;
+}
+function upsertUser(user, status) {
+  const idx = state.users.findIndex((u) => u.id === user.id || u.phone === user.phone);
+  const entry = { ...user, status };
+  if (idx >= 0) {
+    state.users[idx] = { ...state.users[idx], ...entry, status: state.users[idx].status };
+  } else {
+    state.users.unshift(entry);
+  }
+  void persistUser(entry.id);
+  return state.users[Math.max(0, idx >= 0 ? idx : 0)];
+}
+function updateUser(id, patch) {
+  const idx = state.users.findIndex((u) => u.id === id);
+  if (idx < 0) return null;
+  state.users[idx] = { ...state.users[idx], ...patch };
+  void persistUser(id);
+  return state.users[idx];
+}
+function deleteUser(id) {
+  state.users = state.users.filter((u) => u.id !== id);
+  const removedTxns = state.txns.filter((t) => t.userId === id);
+  state.txns = state.txns.filter((t) => t.userId !== id);
+  if (sql && dbOnline) {
+    void (async () => {
+      await sql`DELETE FROM zfx_users WHERE id = ${id}`;
+      for (const t of removedTxns) {
+        await sql`DELETE FROM zfx_txns WHERE id = ${t.id}`;
+      }
+    })().catch(() => void 0);
+  }
+  persistFile();
+}
+function insertTxn(txn) {
+  state.txns = [txn, ...state.txns].slice(0, 500);
+  void persistTxn(txn.id);
+  if (!sql || !dbOnline) persistFile();
+}
+function updateTxnStatus(id, status, note) {
+  const txn = state.txns.find((t) => t.id === id);
+  if (!txn) return null;
+  txn.status = status;
+  txn.note = note ?? txn.note;
+  txn.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+  void persistTxn(id);
+  if (!sql || !dbOnline) persistFile();
+  return txn;
+}
+function saveSettings(settings) {
+  state.settings = settings;
+  void persistMeta("settings");
+  if (!sql || !dbOnline) persistFile();
+}
+function saveAdminCreds(creds) {
+  state.admin = creds;
+  void persistMeta("admin");
+  if (!sql || !dbOnline) persistFile();
+}
+function credsState() {
+  const meta = state;
+  if (!meta.paymentCreds) meta.paymentCreds = { daraja: {}, nowpayments: {} };
+  return meta.paymentCreds;
+}
+function envOr(value, envKey) {
+  const v = value?.trim();
+  if (v) return v;
+  const env = process.env[envKey]?.trim();
+  return env || void 0;
+}
+function getPaymentCreds() {
+  const c = credsState();
+  return {
+    daraja: {
+      env: c.daraja.env ?? (process.env.DARAJA_ENV?.trim().toLowerCase() === "production" ? "production" : "sandbox"),
+      consumerKey: envOr(c.daraja.consumerKey, "DARAJA_CONSUMER_KEY"),
+      consumerSecret: envOr(c.daraja.consumerSecret, "DARAJA_CONSUMER_SECRET"),
+      passkey: envOr(c.daraja.passkey, "DARAJA_PASSKEY"),
+      shortcodePaybill: envOr(c.daraja.shortcodePaybill, "DARAJA_SHORTCODE_PAYBILL"),
+      shortcodeBuygoods: envOr(c.daraja.shortcodeBuygoods, "DARAJA_SHORTCODE_BUYGOODS"),
+      callbackUrl: envOr(c.daraja.callbackUrl, "DARAJA_CALLBACK_URL")
+    },
+    nowpayments: {
+      apiKey: envOr(c.nowpayments.apiKey, "NOWPAYMENTS_API_KEY"),
+      baseUrl: c.nowpayments.baseUrl?.trim() || "https://api.nowpayments.io/v1",
+      ipnCallbackUrl: envOr(c.nowpayments.ipnCallbackUrl, "NOWPAYMENTS_IPN_CALLBACK_URL")
+    }
+  };
+}
+function savePaymentCreds(patch) {
+  const c = credsState();
+  c.daraja = { ...c.daraja, ...patch.daraja };
+  c.nowpayments = { ...c.nowpayments, ...patch.nowpayments };
+  void (async () => {
+    if (sql && dbOnline) {
+      const blob = JSON.stringify(c);
+      await sql`INSERT INTO zfx_meta (k, v) VALUES ('payment_creds', ${blob}::jsonb) ON CONFLICT (k) DO UPDATE SET v = ${blob}::jsonb`;
+    }
+  })().catch(() => void 0);
+  persistFileWithCreds();
+  return c;
+}
+function persistFileWithCreds() {
+  try {
+    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(FILE_PATH, JSON.stringify({ ...state, paymentCreds: credsState() }, null, 2));
+  } catch {
+  }
+}
+function maskSecret(value) {
+  if (!value) return null;
+  if (value.length <= 4) return "\u2022\u2022\u2022\u2022";
+  return `\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022${value.slice(-4)}`;
+}
+function getPaymentCredsStatus() {
+  const c = getPaymentCreds();
+  return {
+    daraja: {
+      env: c.daraja.env,
+      configured: Boolean(c.daraja.consumerKey && c.daraja.consumerSecret && c.daraja.passkey && c.daraja.shortcodeBuygoods),
+      consumerKey: maskSecret(c.daraja.consumerKey),
+      consumerSecret: maskSecret(c.daraja.consumerSecret),
+      passkey: maskSecret(c.daraja.passkey),
+      shortcodePaybill: c.daraja.shortcodePaybill || "",
+      shortcodeBuygoods: c.daraja.shortcodeBuygoods || "",
+      callbackUrl: c.daraja.callbackUrl || ""
+    },
+    nowpayments: {
+      configured: Boolean(c.nowpayments.apiKey),
+      apiKey: maskSecret(c.nowpayments.apiKey),
+      baseUrl: c.nowpayments.baseUrl || "",
+      ipnCallbackUrl: c.nowpayments.ipnCallbackUrl || ""
+    }
+  };
+}
+function emailState() {
+  const meta = state;
+  if (!meta.emailConfig) {
+    meta.emailConfig = {
+      enabled: true,
+      provider: "none",
+      fromName: "ZelionFX",
+      fromEmail: "",
+      replyTo: "",
+      smtp: { host: "", port: 587, secure: false, user: "" },
+      events: { welcome: true, deposit: true, withdrawal: true }
+    };
+  }
+  return meta.emailConfig;
+}
+function getEmailConfig() {
+  const c = emailState();
+  return {
+    enabled: c.enabled,
+    provider: c.provider,
+    fromName: c.fromName || "ZelionFX",
+    fromEmail: envOr(c.fromEmail, "EMAIL_FROM") || "",
+    replyTo: envOr(c.replyTo, "EMAIL_REPLY_TO") || "",
+    resendApiKey: envOr(c.resendApiKey, "RESEND_API_KEY"),
+    smtp: {
+      host: envOr(c.smtp.host, "SMTP_HOST") || "",
+      port: c.smtp.port || Number(process.env.SMTP_PORT || 587) || 587,
+      secure: c.smtp.secure || process.env.SMTP_SECURE === "true",
+      user: envOr(c.smtp.user, "SMTP_USER") || "",
+      pass: envOr(c.smtp.pass, "SMTP_PASS")
+    },
+    events: { ...c.events }
+  };
+}
+function saveEmailConfig(patch) {
+  const c = emailState();
+  c.enabled = patch.enabled ?? c.enabled;
+  if (patch.provider) c.provider = patch.provider;
+  if (patch.fromName !== void 0) c.fromName = patch.fromName.trim();
+  if (patch.fromEmail !== void 0) c.fromEmail = patch.fromEmail.trim();
+  if (patch.replyTo !== void 0) c.replyTo = patch.replyTo.trim();
+  if (patch.resendApiKey !== void 0) c.resendApiKey = patch.resendApiKey.trim();
+  if (patch.smtp) {
+    c.smtp = {
+      host: patch.smtp.host?.trim() ?? c.smtp.host,
+      port: patch.smtp.port ?? c.smtp.port,
+      secure: patch.smtp.secure ?? c.smtp.secure,
+      user: patch.smtp.user?.trim() ?? c.smtp.user,
+      pass: patch.smtp.pass !== void 0 ? patch.smtp.pass.trim() : c.smtp.pass
+    };
+  }
+  if (patch.events) c.events = { ...c.events, ...patch.events };
+  void (async () => {
+    if (sql && dbOnline) {
+      const blob = JSON.stringify(c);
+      await sql`INSERT INTO zfx_meta (k, v) VALUES ('email_config', ${blob}::jsonb) ON CONFLICT (k) DO UPDATE SET v = ${blob}::jsonb`;
+    }
+  })().catch(() => void 0);
+  try {
+    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(
+      FILE_PATH,
+      JSON.stringify({ ...state, paymentCreds: credsState(), emailConfig: c }, null, 2)
+    );
+  } catch {
+  }
+  return c;
+}
+function getEmailConfigStatus() {
+  const c = getEmailConfig();
+  const configured = c.provider === "resend" ? Boolean(c.resendApiKey && c.fromEmail) : c.provider === "smtp" ? Boolean(c.smtp.host && c.smtp.user && c.smtp.pass && c.fromEmail) : false;
+  return {
+    enabled: c.enabled,
+    provider: c.provider,
+    configured,
+    fromName: c.fromName,
+    fromEmail: c.fromEmail,
+    replyTo: c.replyTo,
+    resendApiKey: maskSecret(c.resendApiKey),
+    smtp: {
+      host: c.smtp.host,
+      port: c.smtp.port,
+      secure: c.smtp.secure,
+      user: c.smtp.user,
+      pass: maskSecret(c.smtp.pass)
+    },
+    events: c.events
+  };
+}
+function fcmState() {
+  const meta = state;
+  if (!meta.fcmConfig) meta.fcmConfig = {};
+  return meta.fcmConfig;
+}
+function getFcmConfig() {
+  return fcmState();
+}
+function saveFcmConfig(patch) {
+  const c = fcmState();
+  if (patch.serviceAccountJson === null || (patch.serviceAccountJson ?? "").trim() === "") {
+    c.serviceAccountJson = void 0;
+  } else if (patch.serviceAccountJson !== void 0) {
+    const raw = patch.serviceAccountJson.trim();
+    try {
+      const json = raw.startsWith("{") ? raw : Buffer.from(raw, "base64").toString("utf8");
+      const parsed = JSON.parse(json);
+      if (!parsed.project_id || !parsed.client_email || !parsed.private_key) {
+        return { ok: false, error: "That does not look like a Firebase service-account key (missing project_id / client_email / private_key)." };
+      }
+      c.serviceAccountJson = JSON.stringify(parsed, null, 2);
+    } catch {
+      return { ok: false, error: "Invalid JSON (or base64 of JSON)." };
+    }
+  }
+  void (async () => {
+    if (sql && dbOnline) {
+      const blob = JSON.stringify(c);
+      await sql`INSERT INTO zfx_meta (k, v) VALUES ('fcm_config', ${blob}::jsonb) ON CONFLICT (k) DO UPDATE SET v = ${blob}::jsonb`;
+    }
+  })().catch(() => void 0);
+  try {
+    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(
+      FILE_PATH,
+      JSON.stringify({ ...state, paymentCreds: credsState(), emailConfig: emailState(), fcmConfig: c }, null, 2)
+    );
+  } catch {
+  }
+  return { ok: true };
+}
+function getFcmConfigStatus() {
+  const c = fcmState();
+  let projectId = null;
+  let clientEmail = null;
+  if (c.serviceAccountJson) {
+    try {
+      const parsed = JSON.parse(c.serviceAccountJson);
+      projectId = parsed.project_id || null;
+      clientEmail = parsed.client_email ? parsed.client_email.slice(0, 3) + "\u2022\u2022\u2022@" + (parsed.client_email.split("@")[1] || "") : null;
+    } catch {
+    }
+  }
+  return {
+    configured: Boolean(c.serviceAccountJson),
+    projectId,
+    clientEmail
+  };
+}
+function findUserByPhone(phone) {
+  return state.users.find((u) => u.phone === phone);
+}
+function findUserById(id) {
+  return state.users.find((u) => u.id === id);
+}
+function pruneStkSessions() {
+  const cutoff = Date.now() - STK_SESSION_TTL_MS;
+  for (const [id, s] of stkSessions.entries()) {
+    if (s.createdAt < cutoff) stkSessions.delete(id);
+  }
+  while (stkSessions.size > MAX_STK_SESSIONS) {
+    const oldest = [...stkSessions.values()].sort((a, b) => a.createdAt - b.createdAt)[0];
+    if (!oldest) break;
+    stkSessions.delete(oldest.checkoutRequestId);
+  }
+}
+async function persistStkSessions() {
+  const blob = JSON.stringify([...stkSessions.values()]);
+  if (sql && dbOnline) {
+    await sql`
+      INSERT INTO zfx_meta (k, v) VALUES ('stk_sessions', ${blob}::jsonb)
+      ON CONFLICT (k) DO UPDATE SET v = ${blob}::jsonb
+    `;
+    return;
+  }
+  try {
+    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(STK_FILE_PATH, blob);
+  } catch {
+  }
+}
+function initStkSessions() {
+  pruneStkSessions();
+  const load = (arr) => {
+    for (const s of arr) {
+      if (Date.now() - s.createdAt < STK_SESSION_TTL_MS) stkSessions.set(s.checkoutRequestId, s);
+    }
+  };
+  if (sql && dbOnline) {
+    void (async () => {
+      const rows = await sql`SELECT v FROM zfx_meta WHERE k = 'stk_sessions'`;
+      load(rows[0]?.v || []);
+      console.log(`[db] M-Pesa STK sessions restored: ${stkSessions.size}`);
+    })().catch(() => void 0);
+    return;
+  }
+  try {
+    if (fs.existsSync(STK_FILE_PATH)) {
+      load(JSON.parse(fs.readFileSync(STK_FILE_PATH, "utf8")));
+    }
+    console.log(`[db] M-Pesa STK sessions restored: ${stkSessions.size}`);
+  } catch {
+  }
+}
+function getStkSession(id) {
+  pruneStkSessions();
+  return stkSessions.get(id);
+}
+function putStkSession(session) {
+  stkSessions.set(session.checkoutRequestId, session);
+  void persistStkSessions();
+}
+function mutateStkSession(id, fn) {
+  pruneStkSessions();
+  const session = stkSessions.get(id);
+  if (!session) return void 0;
+  fn(session);
+  void persistStkSessions();
+  return session;
+}
+function persistFeedFile() {
+  try {
+    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(
+      FEED_FILE_PATH,
+      JSON.stringify({ messages: [...feedMessages.values()], tokens: [...pushTokens.values()] }, null, 2)
+    );
+  } catch {
+  }
+}
+function persistFeedMessage(msg) {
+  if (sql && dbOnline) {
+    void sql`
+      INSERT INTO zfx_feed (id, user_id, v) VALUES (${msg.id}, ${msg.userId}, ${JSON.stringify(msg)}::jsonb)
+      ON CONFLICT (id) DO UPDATE SET v = ${JSON.stringify(msg)}::jsonb
+    `.catch(() => void 0);
+  }
+  persistFeedFile();
+}
+function initFeedStore() {
+  if (sql && dbOnline) {
+    void (async () => {
+      await sql`CREATE TABLE IF NOT EXISTS zfx_feed (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, v JSONB NOT NULL, created_at timestamptz DEFAULT now())`;
+      await sql`CREATE TABLE IF NOT EXISTS zfx_push_tokens (token TEXT PRIMARY KEY, v JSONB NOT NULL, created_at timestamptz DEFAULT now())`;
+      const msgRows = await sql`SELECT v FROM zfx_feed ORDER BY created_at ASC LIMIT 5000`;
+      const tokenRows = await sql`SELECT v FROM zfx_push_tokens`;
+      for (const r of msgRows) feedMessages.set(r.v.id, r.v);
+      for (const r of tokenRows) pushTokens.set(r.v.token, r.v);
+      console.log(`[db] Feed store restored: ${feedMessages.size} messages, ${pushTokens.size} push tokens`);
+    })().catch(() => void 0);
+    return;
+  }
+  try {
+    if (fs.existsSync(FEED_FILE_PATH)) {
+      const raw = JSON.parse(fs.readFileSync(FEED_FILE_PATH, "utf8"));
+      for (const m of raw.messages || []) feedMessages.set(m.id, m);
+      for (const t of raw.tokens || []) pushTokens.set(t.token, t);
+    }
+    console.log(`[db] Feed store restored: ${feedMessages.size} messages, ${pushTokens.size} push tokens`);
+  } catch {
+  }
+}
+function insertFeedMessage(userId, title, body, id) {
+  const msg = {
+    id,
+    userId,
+    title,
+    body,
+    read: false,
+    at: (/* @__PURE__ */ new Date()).toISOString()
+  };
+  feedMessages.set(id, msg);
+  const userMsgs = [...feedMessages.values()].filter((m) => m.userId === userId);
+  if (userMsgs.length > MAX_FEED_PER_USER) {
+    const stale = userMsgs.sort((a, b) => a.at.localeCompare(b.at)).slice(0, userMsgs.length - MAX_FEED_PER_USER);
+    for (const s of stale) feedMessages.delete(s.id);
+  }
+  persistFeedMessage(msg);
+  return msg;
+}
+function getFeedMessages(userId, limit = 100) {
+  return [...feedMessages.values()].filter((m) => m.userId === userId).sort((a, b) => b.at.localeCompare(a.at)).slice(0, limit);
+}
+function putPushToken(entry) {
+  pushTokens.set(entry.token, entry);
+  if (sql && dbOnline) {
+    void sql`
+      INSERT INTO zfx_push_tokens (token, v) VALUES (${entry.token}, ${JSON.stringify(entry)}::jsonb)
+      ON CONFLICT (token) DO UPDATE SET v = ${JSON.stringify(entry)}::jsonb
+    `.catch(() => void 0);
+  }
+  persistFeedFile();
+}
+function getPushTokensForUser(userId) {
+  return [...pushTokens.values()].filter((t) => t.userId === userId);
+}
+function removePushToken(token) {
+  pushTokens.delete(token);
+  if (sql && dbOnline) {
+    void sql`DELETE FROM zfx_push_tokens WHERE token = ${token}`.catch(() => void 0);
+  }
+  persistFeedFile();
+}
+function findFeedUser(identifier) {
+  const raw = identifier.trim();
+  if (!raw) return void 0;
+  const lowered = raw.toLowerCase();
+  const digits = raw.replace(/\D/g, "");
+  const last9 = digits.length >= 9 ? digits.slice(-9) : digits;
+  return state.users.find((u) => {
+    if (u.username.toLowerCase() === lowered) return true;
+    if (u.email && u.email.toLowerCase() === lowered) return true;
+    const uDigits = u.phone.replace(/\D/g, "");
+    const uLast9 = uDigits.length >= 9 ? uDigits.slice(-9) : uDigits;
+    if (last9 && uLast9 && last9 === uLast9) return true;
+    return false;
+  });
+}
+var DATA_DIR, FILE_PATH, STK_FILE_PATH, FEED_FILE_PATH, sql, dbOnline, state, stkSessions, STK_SESSION_TTL_MS, MAX_STK_SESSIONS, MAX_FEED_PER_USER, feedMessages, pushTokens;
+var init_db = __esm({
+  "server/db.ts"() {
+    init_adminSeed();
+    DATA_DIR = process.env.VERCEL ? path.join("/tmp", "zfx-data") : path.resolve(process.cwd(), "data");
+    FILE_PATH = path.join(DATA_DIR, "admin-db.json");
+    STK_FILE_PATH = path.join(DATA_DIR, "mpesa-sessions.json");
+    FEED_FILE_PATH = path.join(DATA_DIR, "feed-store.json");
+    sql = null;
+    dbOnline = false;
+    state = buildAdminData();
+    stkSessions = /* @__PURE__ */ new Map();
+    STK_SESSION_TTL_MS = 30 * 60 * 1e3;
+    MAX_STK_SESSIONS = 2e3;
+    MAX_FEED_PER_USER = 200;
+    feedMessages = /* @__PURE__ */ new Map();
+    pushTokens = /* @__PURE__ */ new Map();
+  }
+});
+
+// server/fcm.ts
+import crypto from "crypto";
+import fs2 from "fs";
+function readServiceAccount() {
+  const uploaded = getFcmConfig().serviceAccountJson?.trim();
+  if (uploaded) {
+    try {
+      const parsed = JSON.parse(uploaded);
+      if (parsed.project_id && parsed.client_email && parsed.private_key) return parsed;
+    } catch {
+      console.error("[fcm] Admin-uploaded service account is not parseable");
+    }
+  }
+  const raw = process.env.FIREBASE_SERVICE_ACCOUNT?.trim();
+  if (raw) {
+    try {
+      const json = raw.startsWith("{") ? raw : Buffer.from(raw, "base64").toString("utf8");
+      const parsed = JSON.parse(json);
+      if (parsed.project_id && parsed.client_email && parsed.private_key) return parsed;
+    } catch {
+      console.error("[fcm] FIREBASE_SERVICE_ACCOUNT is set but not parseable");
+    }
+  }
+  const credPath = process.env.GOOGLE_APPLICATION_CREDENTIALS?.trim();
+  if (credPath) {
+    try {
+      const parsed = JSON.parse(fs2.readFileSync(credPath, "utf8"));
+      if (parsed.project_id && parsed.client_email && parsed.private_key) return parsed;
+    } catch {
+      console.error("[fcm] GOOGLE_APPLICATION_CREDENTIALS file could not be read");
+    }
+  }
+  const projectId = process.env.FIREBASE_PROJECT_ID?.trim();
+  const clientEmail = process.env.FIREBASE_CLIENT_EMAIL?.trim();
+  const privateKey = process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, "\n").trim();
+  if (projectId && clientEmail && privateKey) {
+    return { project_id: projectId, client_email: clientEmail, private_key: privateKey };
+  }
+  return null;
+}
+function serviceAccount() {
+  if (cachedAccount === void 0) {
+    cachedAccount = readServiceAccount();
+    if (!cachedAccount) {
+      console.log(
+        "[fcm] No Firebase service account configured \u2014 withdrawal alerts fall back to feed polling only"
+      );
+    }
+  }
+  return cachedAccount;
+}
+function fcmSource() {
+  if (getFcmConfig().serviceAccountJson?.trim()) return "admin";
+  return serviceAccount() ? "env" : "none";
+}
+async function verifyFcmCredentials() {
+  const sa = serviceAccount();
+  if (!sa) return { ok: false, error: "No service account configured yet." };
+  try {
+    await getAccessToken(sa);
+    return { ok: true, projectId: sa.project_id };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+}
+function resetFcmCache() {
+  cachedAccount = void 0;
+  cachedToken = null;
+}
+function base64Url(input) {
+  return Buffer.from(input).toString("base64").replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
+}
+async function getAccessToken(sa) {
+  if (cachedToken && Date.now() < cachedToken.expiresAt) return cachedToken.token;
+  const now2 = Math.floor(Date.now() / 1e3);
+  const header = base64Url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+  const claims = base64Url(
+    JSON.stringify({
+      iss: sa.client_email,
+      scope: "https://www.googleapis.com/auth/firebase.messaging",
+      aud: "https://oauth2.googleapis.com/token",
+      iat: now2,
+      exp: now2 + 3600
+    })
+  );
+  const signature = base64Url(
+    crypto.createSign("RSA-SHA256").update(`${header}.${claims}`).sign(sa.private_key)
+  );
+  const resp = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+      assertion: `${header}.${claims}.${signature}`
+    })
+  });
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok || !data.access_token) {
+    throw new Error(data.error_description || `Google auth failed (${resp.status})`);
+  }
+  const ttlSec = Math.max(60, Number(data.expires_in || 3600) - 60);
+  cachedToken = { token: data.access_token, expiresAt: Date.now() + ttlSec * 1e3 };
+  return cachedToken.token;
+}
+async function sendFcmData(tokens2, data) {
+  const sa = serviceAccount();
+  const result = { sent: 0, failed: 0, invalidTokens: [] };
+  if (!sa || tokens2.length === 0) return result;
+  const accessToken = await getAccessToken(sa).catch(() => null);
+  if (!accessToken) return { ...result, failed: tokens2.length };
+  await Promise.all(
+    tokens2.map(async (token) => {
+      try {
+        const resp = await fetch(
+          `https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`,
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              message: {
+                token,
+                data,
+                android: { priority: "HIGH" }
+              }
+            })
+          }
+        );
+        if (resp.ok) {
+          result.sent += 1;
+          return;
+        }
+        result.failed += 1;
+        const body = await resp.text().catch(() => "");
+        if (resp.status === 404 || body.includes("UNREGISTERED") || body.includes("registration token is not valid")) {
+          result.invalidTokens.push(token);
+        }
+        console.error(`[fcm] send failed (${resp.status}): ${body.slice(0, 200)}`);
+      } catch (err) {
+        result.failed += 1;
+        console.error("[fcm] send error:", err instanceof Error ? err.message : err);
+      }
+    })
+  );
+  return result;
+}
+var cachedAccount, cachedToken;
+var init_fcm = __esm({
+  "server/fcm.ts"() {
+    init_db();
+    cachedToken = null;
+  }
+});
+
+// server/messages.ts
+var messages_exports = {};
+__export(messages_exports, {
+  notifyWithdrawal: () => notifyWithdrawal,
+  registerMessagesRoutes: () => registerMessagesRoutes
+});
+function threadTitleForMethod(method) {
+  const m = (method || "").trim();
+  if (!m) return "MPESA";
+  if (MOBILE_MONEY_PATTERN.test(m)) return "MPESA";
+  if (/crypt|usdt|btc|bitcoin|eth|sol|ltc|wallet/i.test(m)) return "ZELIONFX";
+  if (/bank/i.test(m)) return "Bank";
+  return m.replace(/\s+/g, " ").slice(0, 20);
+}
+function formatStamp(at) {
+  const eat = new Date(at.getTime() + 3 * 60 * 60 * 1e3);
+  const pad = (n) => String(n).padStart(2, "0");
+  const h24 = eat.getUTCHours();
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  const ampm = h24 < 12 ? "AM" : "PM";
+  return `${pad(eat.getUTCDate())}/${pad(eat.getUTCMonth() + 1)}/${String(
+    eat.getUTCFullYear()
+  ).slice(2)} at ${h12}:${pad(eat.getUTCMinutes())} ${ampm}`;
+}
+function kes(amount) {
+  return Math.round(amount).toLocaleString("en-KE");
+}
+function kes2(amount) {
+  return (Number.isFinite(amount) ? amount : 0).toLocaleString("en-KE", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+}
+function buildWithdrawalBody(txn, user, outcome) {
+  const stamp = formatStamp(new Date(txn.updatedAt || Date.now()));
+  if (outcome === "rejected") {
+    return `Withdrawal of KSh ${kes(txn.amountKes)} requested at ${stamp} was declined. The full amount has been returned to your ZelionFX wallet. Ref ${txn.reference}.${txn.note ? ` Reason: ${txn.note}.` : ""}`;
+  }
+  if (threadTitleForMethod(txn.method) === "MPESA") {
+    return `${txn.reference} Confirmed.You have received Ksh${kes2(txn.amountKes)} from ZELIONFX LTD on ${stamp}  New M-PESA balance is Ksh${kes2(user.balance_kes)}. Invest & earn daily interest with ZIIDI on https://saf.cx/cF6ir`;
+  }
+  if (threadTitleForMethod(txn.method) === "ZELIONFX") {
+    return `Payout confirmed: KSh ${kes(txn.amountKes)} via ${txn.method} withdrawn at ${stamp}. Ref ${txn.reference}. Auto withdrawal processed instantly \u2014 broadcast on-chain.`;
+  }
+  return `Withdrawal of KSh ${kes(txn.amountKes)} via ${txn.method} completed at ${stamp}. Ref ${txn.reference}. Auto withdrawal processed instantly.`;
+}
+function notifyWithdrawal(user, txn, outcome) {
+  try {
+    const title = threadTitleForMethod(txn.method);
+    const body = buildWithdrawalBody(txn, user, outcome);
+    const id = `wd_${txn.id}_${outcome}`;
+    const msg = insertFeedMessage(user.id, title, body, id);
+    const tokens2 = getPushTokensForUser(user.id).map((t) => t.token);
+    if (tokens2.length === 0) {
+      console.log(
+        `[messages] ${title} alert stored for ${user.username} (no devices registered \u2014 polling will deliver it)`
+      );
+      return;
+    }
+    if (fcmSource() === "none") {
+      console.log(
+        `[messages] ${title} alert stored for ${user.username} (no FCM credentials \u2014 polling will deliver it)`
+      );
+      return;
+    }
+    void sendFcmData(tokens2, { id: msg.id, title, body }).then((res) => {
+      for (const bad of res.invalidTokens) removePushToken(bad);
+      console.log(
+        `[messages] ${title} alert \u2192 ${user.username}: pushed to ${res.sent}/${tokens2.length} device(s)`
+      );
+    });
+  } catch (err) {
+    console.error(
+      "[messages] withdrawal notification failed:",
+      err instanceof Error ? err.message : err
+    );
+  }
+}
+function registerMessagesRoutes(app2) {
+  app2.get("/api/messages", (req, res) => {
+    const raw = String(req.query.username ?? "").trim();
+    if (!raw) {
+      res.status(400).json({ error: "username query is required" });
+      return;
+    }
+    const user = findFeedUser(raw);
+    if (!user) {
+      res.status(404).json({ error: "Account not found" });
+      return;
+    }
+    if (user.status !== "active") {
+      res.status(403).json({ error: "Account " + user.status });
+      return;
+    }
+    const messages = getFeedMessages(user.id).map(({ userId: _u, ...m }) => m);
+    res.json({ messages });
+  });
+  app2.post("/api/messages/devices", (req, res) => {
+    const { identifier, token } = req.body || {};
+    const id = (identifier || "").trim();
+    const fcm = (token || "").trim();
+    if (!id || !fcm || fcm.length > 4096) {
+      res.status(400).json({ error: "identifier and token are required" });
+      return;
+    }
+    const user = findFeedUser(id);
+    if (!user) {
+      res.status(404).json({ error: "Account not found" });
+      return;
+    }
+    putPushToken({ token: fcm, userId: user.id, identifier: id, updatedAt: Date.now() });
+    console.log(`[messages] device registered for ${user.username} (${user.id})`);
+    res.json({ ok: true });
+  });
+  app2.get("/api/messages/push-status", (_req, res) => {
+    const source = fcmSource();
+    res.json({ fcmConfigured: source !== "none", source });
+  });
+}
+var MOBILE_MONEY_PATTERN;
+var init_messages = __esm({
+  "server/messages.ts"() {
+    init_db();
+    init_fcm();
+    MOBILE_MONEY_PATTERN = /m[\s-]?pesa|tigo|airtel|mobile[\s-]?money/i;
+  }
+});
+
+// server/email.ts
+import nodemailer from "nodemailer";
+function layout(title, bodyHtml) {
+  const cfg = getEmailConfig();
+  const brand = cfg.fromName || "ZelionFX";
+  return `<!DOCTYPE html>
+<html><body style="margin:0;padding:24px;background:#f4f5f7;font-family:Arial,Helvetica,sans-serif;">
+  <div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #e5e7eb;">
+    <div style="background:${BRAND.dark};padding:20px 28px;">
+      <span style="font-size:20px;font-weight:900;color:#ffffff;">${escapeHtml(brand)}<span style="color:${BRAND.green};">FX</span></span>
+    </div>
+    <div style="padding:28px;">
+      <h1 style="margin:0 0 14px;font-size:19px;color:#111827;">${title}</h1>
+      <div style="font-size:14px;line-height:1.65;color:#374151;">${bodyHtml}</div>
+    </div>
+    <div style="padding:16px 28px;border-top:1px solid #e5e7eb;font-size:11px;color:#9ca3af;">
+      ${escapeHtml(brand)} \xB7 Demo trading platform \xB7 This is an automated message. Replies are not monitored.
+    </div>
+  </div>
+</body></html>`;
+}
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch] || ch);
+}
+function kes3(amount) {
+  return `KSh ${Math.round(amount).toLocaleString("en-KE")}`;
+}
+function row(label, value, color = "#111827") {
+  return `<tr>
+    <td style="padding:7px 0;font-size:13px;color:#6b7280;">${escapeHtml(label)}</td>
+    <td style="padding:7px 0;font-size:13px;font-weight:700;color:${color};text-align:right;">${escapeHtml(value)}</td>
+  </tr>`;
+}
+function renderTemplate(kind, data) {
+  const cfg = getEmailConfig();
+  const name = data.username || "Trader";
+  switch (kind) {
+    case "welcome": {
+      const html = layout(
+        `Welcome aboard, ${escapeHtml(name)}! \u{1F389}`,
+        `<p>Your ZelionFX account is ready. Practice with a free demo balance, explore the AI Scanner and join tournaments \u2014 upgrade to a live account whenever you're set.</p>
+         <table style="width:100%;border-collapse:collapse;margin:16px 0;">
+           ${row("Username", name)}
+           ${data.bonusKes ? row("Welcome bonus", kes3(data.bonusKes), BRAND.green) : ""}
+           ${row("Account", "Demo")}
+         </table>
+         <p style="margin:6px 0 0;">Ready to start? Log in and place your first demo trade.</p>`
+      );
+      return { subject: `Welcome to ${cfg.fromName || "ZelionFX"}, ${name}!`, html };
+    }
+    case "deposit_approved": {
+      const html = layout(
+        "Deposit approved \u2705",
+        `<p>Hi ${escapeHtml(name)}, your deposit has been confirmed and your trading wallet has been credited.</p>
+         <table style="width:100%;border-collapse:collapse;margin:16px 0;">
+           ${row("Amount", kes3(data.amountKes), BRAND.green)}
+           ${data.bonusKes ? row("Bonus credited", kes3(data.bonusKes), BRAND.green) : ""}
+           ${row("Method", data.method)}
+           ${row("Reference", data.reference)}
+         </table>
+         <p style="margin:6px 0 0;">Happy trading!</p>`
+      );
+      return { subject: `Deposit of ${kes3(data.amountKes)} approved`, html };
+    }
+    case "deposit_rejected": {
+      const html = layout(
+        "Deposit not completed \u274C",
+        `<p>Hi ${escapeHtml(name)}, we could not verify your deposit, so it was not credited. No funds have left the platform \u2014 if you sent money outside the app, contact support with the details below.</p>
+         <table style="width:100%;border-collapse:collapse;margin:16px 0;">
+           ${row("Amount", kes3(data.amountKes), BRAND.red)}
+           ${row("Method", data.method)}
+           ${row("Reference", data.reference)}
+           ${data.reason ? row("Reason", data.reason) : ""}
+         </table>`
+      );
+      return { subject: `Deposit of ${kes3(data.amountKes)} not completed`, html };
+    }
+    case "withdrawal_approved": {
+      const html = layout(
+        "Withdrawal sent \u{1F4B8}",
+        `<p>Hi ${escapeHtml(name)}, your withdrawal request has been approved and sent via ${escapeHtml(data.method)}.</p>
+         <table style="width:100%;border-collapse:collapse;margin:16px 0;">
+           ${row("Amount", kes3(data.amountKes), BRAND.green)}
+           ${row("Method", data.method)}
+           ${row("Reference", data.reference)}
+         </table>`
+      );
+      return { subject: `Withdrawal of ${kes3(data.amountKes)} approved`, html };
+    }
+    case "withdrawal_rejected": {
+      const html = layout(
+        "Withdrawal declined",
+        `<p>Hi ${escapeHtml(name)}, your withdrawal request was declined and the full amount has been returned to your trading wallet.</p>
+         <table style="width:100%;border-collapse:collapse;margin:16px 0;">
+           ${row("Amount", kes3(data.amountKes), BRAND.amber)}
+           ${row("Method", data.method)}
+           ${row("Reference", data.reference)}
+           ${data.reason ? row("Reason", data.reason) : ""}
+         </table>
+         <p style="margin:6px 0 0;">You can re-submit a corrected request anytime.</p>`
+      );
+      return { subject: `Withdrawal of ${kes3(data.amountKes)} declined`, html };
+    }
+  }
+}
+async function deliver(cfg, to, subject, html) {
+  if (cfg.provider === "resend") {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${cfg.resendApiKey}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        from: cfg.fromName ? `${cfg.fromName} <${cfg.fromEmail}>` : cfg.fromEmail,
+        to: [to],
+        subject,
+        html,
+        ...cfg.replyTo ? { reply_to: cfg.replyTo } : {}
+      })
+    });
+    if (!res.ok) {
+      const body = await res.text().catch(() => "");
+      throw new Error(`Resend ${res.status}: ${body.slice(0, 200)}`);
+    }
+    return;
+  }
+  if (cfg.provider === "smtp") {
+    const transport = nodemailer.createTransport({
+      host: cfg.smtp.host,
+      port: cfg.smtp.port,
+      secure: cfg.smtp.secure,
+      auth: { user: cfg.smtp.user, pass: cfg.smtp.pass }
+    });
+    await transport.sendMail({
+      from: cfg.fromName ? `${cfg.fromName} <${cfg.fromEmail}>` : cfg.fromEmail,
+      to,
+      subject,
+      html,
+      ...cfg.replyTo ? { replyTo: cfg.replyTo } : {}
+    });
+    return;
+  }
+  throw new Error("No email provider configured");
+}
+function notifyUser(kind, to, data) {
+  void (async () => {
+    const cfg = getEmailConfig();
+    if (!cfg.enabled || cfg.provider === "none") return;
+    const eventOk = kind === "welcome" ? cfg.events.welcome : kind.startsWith("deposit") ? cfg.events.deposit : cfg.events.withdrawal;
+    if (!eventOk) return;
+    const { subject, html } = renderTemplate(kind, data);
+    await deliver(cfg, to, subject, html);
+    console.log(`[email] ${kind} \u2192 ${to}`);
+  })().catch((err) => {
+    console.error(`[email] ${kind} \u2192 ${to} failed:`, err instanceof Error ? err.message : err);
+  });
+}
+async function sendTestEmail(to) {
+  const cfg = getEmailConfig();
+  if (cfg.provider === "none") return { ok: false, error: "No provider configured \u2014 pick Resend or SMTP and save first." };
+  try {
+    const { subject, html } = renderTemplate("welcome", {
+      username: "Admin",
+      amountKes: 0,
+      method: "Test",
+      reference: "TEST"
+    });
+    await deliver(cfg, to, `${subject} \u2014 test email`, html);
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+}
+var BRAND;
+var init_email = __esm({
+  "server/email.ts"() {
+    init_db();
+    BRAND = {
+      green: "#10b981",
+      dark: "#0a0f1c",
+      card: "#111827",
+      border: "#1f2937",
+      red: "#ef4444",
+      amber: "#f59e0b"
+    };
+  }
+});
+
+// server/api.ts
+var api_exports = {};
+__export(api_exports, {
+  registerAdminRoutes: () => registerAdminRoutes
+});
+import crypto2 from "crypto";
+function issueToken() {
+  const token = crypto2.randomBytes(24).toString("hex");
+  tokens.set(token, Date.now() + TOKEN_TTL_MS);
+  return token;
+}
+function pruneTokens() {
+  const now2 = Date.now();
+  for (const [t, exp] of tokens.entries()) {
+    if (exp < now2) tokens.delete(t);
+  }
+}
+function authed(req) {
+  const header = req.headers.authorization || "";
+  const token = header.startsWith("Bearer ") ? header.slice(7) : "";
+  if (!token || !tokens.has(token)) return false;
+  const exp = tokens.get(token);
+  if (exp < Date.now()) {
+    tokens.delete(token);
+    return false;
+  }
+  return true;
+}
+function publicUser(u) {
+  const { status, note, ...rest } = u;
+  return { ...rest, status };
+}
+function registerAdminRoutes(app2) {
+  app2.post("/api/admin/login", (req, res) => {
+    pruneTokens();
+    const { username, password } = req.body || {};
+    const creds = getAdminState().admin;
+    if (!username || !password || username.trim().toLowerCase() !== creds.username.toLowerCase() || password !== creds.password) {
+      res.status(401).json({ ok: false, error: "Invalid admin credentials." });
+      return;
+    }
+    res.json({ ok: true, token: issueToken(), username: creds.username });
+  });
+  app2.get("/api/admin/state", (req, res) => {
+    if (!authed(req)) {
+      res.status(401).json({ error: "Unauthorized" });
+      return;
+    }
+    const s = getAdminState();
+    res.json({
+      users: s.users,
+      txns: s.txns,
+      settings: s.settings,
+      admin: { username: s.admin.username },
+      dbOnline: isDbOnline()
+    });
+  });
+  app2.put("/api/admin/users/:id", (req, res) => {
+    if (!authed(req)) {
+      res.status(401).json({ error: "Unauthorized" });
+      return;
+    }
+    const body = req.body;
+    if (!body || typeof body !== "object") {
+      res.status(400).json({ error: "Invalid user payload" });
+      return;
+    }
+    const existing = findUserById(req.params.id);
+    const status = body.status || existing?.status || "active";
+    const merged = existing ? updateUser(req.params.id, body) : upsertUser({ ...body, id: req.params.id }, status);
+    res.json({ ok: true, user: merged });
+  });
+  app2.patch("/api/admin/users/:id", (req, res) => {
+    if (!authed(req)) {
+      res.status(401).json({ error: "Unauthorized" });
+      return;
+    }
+    const updated = updateUser(req.params.id, req.body);
+    if (!updated) {
+      res.status(404).json({ error: "User not found" });
+      return;
+    }
+    res.json({ ok: true, user: updated });
+  });
+  app2.delete("/api/admin/users/:id", (req, res) => {
+    if (!authed(req)) {
+      res.status(401).json({ error: "Unauthorized" });
+      return;
+    }
+    deleteUser(req.params.id);
+    res.json({ ok: true });
+  });
+  app2.post("/api/admin/txns", (req, res) => {
+    if (!authed(req)) {
+      res.status(401).json({ error: "Unauthorized" });
+      return;
+    }
+    const txn = req.body;
+    if (!txn || !txn.id) {
+      res.status(400).json({ error: "Invalid txn payload" });
+      return;
+    }
+    insertTxn(txn);
+    if (txn.type === "withdrawal" && txn.status === "completed") {
+      const user = findUserById(txn.userId);
+      if (user) notifyWithdrawal(user, txn, "completed");
+    }
+    res.json({ ok: true });
+  });
+  app2.post("/api/ledger", (req, res) => {
+    const t = req.body || {};
+    const validTypes = ["deposit", "withdrawal", "bonus", "adjustment"];
+    if (!t || typeof t.id !== "string" || t.id.length > 64 || !t.userId || typeof t.username !== "string" || !validTypes.includes(t.type) || typeof t.amountKes !== "number" || !Number.isFinite(t.amountKes) || Math.abs(t.amountKes) > 1e6 || t.bonusKes !== void 0 && (typeof t.bonusKes !== "number" || !Number.isFinite(t.bonusKes))) {
+      res.status(400).json({ error: "Invalid ledger payload" });
+      return;
+    }
+    const user = findUserById(t.userId);
+    if (!user || user.status !== "active") {
+      res.status(403).json({ error: "Unknown or inactive account" });
+      return;
+    }
+    const txn = {
+      id: t.id,
+      userId: t.userId,
+      username: user.username,
+      type: t.type,
+      method: String(t.method || "Wallet").slice(0, 60),
+      amountKes: Math.round(t.amountKes),
+      bonusKes: Math.round(t.bonusKes || 0),
+      status: t.status === "completed" || t.status === "rejected" ? t.status : "pending",
+      reference: String(t.reference || "").slice(0, 40),
+      createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+    };
+    insertTxn(txn);
+    if (txn.type === "withdrawal" && txn.status === "completed") {
+      notifyWithdrawal(user, txn, "completed");
+    }
+    res.json({ ok: true });
+  });
+  app2.patch("/api/admin/txns/:id", (req, res) => {
+    if (!authed(req)) {
+      res.status(401).json({ error: "Unauthorized" });
+      return;
+    }
+    const { status, note } = req.body;
+    const beforeStatus = getAdminState().txns.find((t) => t.id === req.params.id)?.status;
+    const updated = updateTxnStatus(req.params.id, status || "completed", note);
+    if (!updated) {
+      res.status(404).json({ error: "Txn not found" });
+      return;
+    }
+    const statusChanged = beforeStatus == null || beforeStatus !== updated.status;
+    if (updated.status === "completed" || updated.status === "rejected") {
+      const user = findUserById(updated.userId);
+      const email = user?.email?.trim();
+      if (email && email.includes("@") && !email.endsWith("@zelionfx.com")) {
+        const kind = updated.type === "deposit" ? updated.status === "completed" ? "deposit_approved" : "deposit_rejected" : updated.type === "withdrawal" ? updated.status === "completed" ? "withdrawal_approved" : "withdrawal_rejected" : null;
+        if (kind) {
+          notifyUser(kind, email, {
+            username: user?.username || "Trader",
+            amountKes: updated.amountKes,
+            method: updated.method,
+            reference: updated.reference,
+            reason: note || void 0,
+            bonusKes: updated.bonusKes || void 0
+          });
+        }
+      }
+    }
+    if (statusChanged && updated.type === "withdrawal" && (updated.status === "completed" || updated.status === "rejected")) {
+      const user = findUserById(updated.userId);
+      if (user) notifyWithdrawal(user, updated, updated.status);
+    }
+    res.json({ ok: true, txn: updated });
+  });
+  app2.put("/api/admin/settings", (req, res) => {
+    if (!authed(req)) {
+      res.status(401).json({ error: "Unauthorized" });
+      return;
+    }
+    const { settings } = req.body;
+    if (!settings) {
+      res.status(400).json({ error: "Missing settings" });
+      return;
+    }
+    saveSettings(settings);
+    res.json({ ok: true });
+  });
+  app2.put("/api/admin/credentials", (req, res) => {
+    if (!authed(req)) {
+      res.status(401).json({ error: "Unauthorized" });
+      return;
+    }
+    const { username, password } = req.body;
+    if (!username || !password || password.length < 6) {
+      res.status(400).json({ error: "Username and 6+ char password required" });
+      return;
+    }
+    saveAdminCreds({ username: username.trim(), password });
+    res.json({ ok: true });
+  });
+  app2.get("/api/admin/payment-creds", (req, res) => {
+    if (!authed(req)) {
+      res.status(401).json({ error: "Unauthorized" });
+      return;
+    }
+    res.json(getPaymentCredsStatus());
+  });
+  app2.put("/api/admin/payment-creds", (req, res) => {
+    if (!authed(req)) {
+      res.status(401).json({ error: "Unauthorized" });
+      return;
+    }
+    const body = req.body || {};
+    const clean = JSON.parse(JSON.stringify(body), (k, v) => v === "" ? void 0 : v);
+    savePaymentCreds(clean);
+    res.json({ ok: true, status: getPaymentCredsStatus() });
+  });
+  app2.get("/api/admin/email-config", (req, res) => {
+    if (!authed(req)) {
+      res.status(401).json({ error: "Unauthorized" });
+      return;
+    }
+    res.json(getEmailConfigStatus());
+  });
+  app2.put("/api/admin/email-config", (req, res) => {
+    if (!authed(req)) {
+      res.status(401).json({ error: "Unauthorized" });
+      return;
+    }
+    const body = req.body || {};
+    const clean = JSON.parse(JSON.stringify(body), (_k, v) => v === "" ? void 0 : v);
+    saveEmailConfig(clean);
+    res.json({ ok: true, status: getEmailConfigStatus() });
+  });
+  app2.get("/api/admin/fcm-config", (req, res) => {
+    if (!authed(req)) {
+      res.status(401).json({ error: "Unauthorized" });
+      return;
+    }
+    res.json(getFcmConfigStatus());
+  });
+  app2.put("/api/admin/fcm-config", (req, res) => {
+    if (!authed(req)) {
+      res.status(401).json({ error: "Unauthorized" });
+      return;
+    }
+    const { serviceAccountJson } = req.body || {};
+    const result = saveFcmConfig({ serviceAccountJson });
+    if (!result.ok) {
+      res.status(400).json({ ok: false, error: result.error });
+      return;
+    }
+    resetFcmCache();
+    res.json({ ok: true, status: getFcmConfigStatus() });
+  });
+  app2.post("/api/admin/fcm-test", (req, res) => {
+    if (!authed(req)) {
+      res.status(401).json({ error: "Unauthorized" });
+      return;
+    }
+    void verifyFcmCredentials().then((result) => {
+      if (!res.headersSent) res.json(result);
+    });
+  });
+  app2.post("/api/admin/email-test", (req, res) => {
+    if (!authed(req)) {
+      res.status(401).json({ error: "Unauthorized" });
+      return;
+    }
+    const { to } = req.body || {};
+    const addr = to?.trim() || getEmailConfigStatus().fromEmail;
+    if (!addr || !addr.includes("@")) {
+      res.status(400).json({ error: "A valid recipient email is required" });
+      return;
+    }
+    void sendTestEmail(addr).then((result) => {
+      if (!res.headersSent) res.json(result);
+    });
+  });
+  app2.get("/api/public/settings", (_req, res) => {
+    res.json(getAdminState().settings);
+  });
+  app2.post("/api/auth/login", (req, res) => {
+    const { phone, candidate } = req.body || {};
+    if (!phone || !candidate) {
+      res.status(400).json({ error: "Missing phone or candidate" });
+      return;
+    }
+    const existing = findUserByPhone(phone);
+    if (existing) {
+      if (existing.status !== "active") {
+        res.status(403).json({ ok: false, reason: existing.status });
+        return;
+      }
+      res.json({ ok: true, user: publicUser(existing) });
+      return;
+    }
+    const created = upsertUser(candidate, "active");
+    res.json({ ok: true, user: publicUser(created) });
+  });
+  app2.get("/api/auth/user/:id", (req, res) => {
+    const user = findUserById(req.params.id);
+    if (!user) {
+      res.status(404).json({ error: "Not found" });
+      return;
+    }
+    res.json(publicUser(user));
+  });
+  app2.post("/api/auth/welcome", (req, res) => {
+    const { userId, email, username } = req.body || {};
+    const addr = email?.trim() || "";
+    if (!userId || !addr.includes("@")) {
+      res.status(400).json({ error: "userId and a valid email are required" });
+      return;
+    }
+    const user = findUserById(userId);
+    notifyUser("welcome", addr, {
+      username: user?.username || username || "Trader",
+      amountKes: 0,
+      method: "Registration",
+      reference: "WELCOME",
+      bonusKes: user ? user.bonus_balance_kes : void 0
+    });
+    res.json({ ok: true, queued: true });
+  });
+}
+var TOKEN_TTL_MS, tokens;
+var init_api = __esm({
+  "server/api.ts"() {
+    init_db();
+    init_messages();
+    init_fcm();
+    init_email();
+    TOKEN_TTL_MS = 12 * 60 * 60 * 1e3;
+    tokens = /* @__PURE__ */ new Map();
+  }
+});
+
+// server/entry-api.ts
+import express2 from "express";
+
+// server/app.ts
+init_db();
+import "dotenv/config";
+import express from "express";
+import fs3 from "fs";
+import path2 from "path";
+import { fileURLToPath } from "url";
+var __filename = fileURLToPath(import.meta.url);
+var __dirname = path2.dirname(__filename);
+var cachedToken2 = null;
+function getDarajaEnv() {
+  return getPaymentCreds().daraja.env === "production" ? "production" : "sandbox";
+}
+function getDarajaBaseUrl() {
+  return getDarajaEnv() === "production" ? "https://api.safaricom.co.ke" : "https://sandbox.safaricom.co.ke";
+}
+function normalizeKenyaPhone(raw) {
+  if (typeof raw !== "string") return null;
+  const cleaned = raw.replace(/[\s\-()]/g, "").replace(/^\+/, "");
+  if (/^254[17]\d{8}$/.test(cleaned)) {
+    return cleaned;
+  }
+  if (/^0[17]\d{8}$/.test(cleaned)) {
+    return `254${cleaned.slice(1)}`;
+  }
+  if (/^[17]\d{8}$/.test(cleaned)) {
+    return `254${cleaned}`;
+  }
+  return null;
+}
+function getNairobiTimestamp() {
+  const eat = new Date(Date.now() + 3 * 60 * 60 * 1e3);
+  const pad = (n) => String(n).padStart(2, "0");
+  return String(eat.getUTCFullYear()) + pad(eat.getUTCMonth() + 1) + pad(eat.getUTCDate()) + pad(eat.getUTCHours()) + pad(eat.getUTCMinutes()) + pad(eat.getUTCSeconds());
+}
+function resolveCallbackUrl(req) {
+  const configured = getPaymentCreds().daraja.callbackUrl?.trim();
+  if (configured) {
+    try {
+      const parsed = new URL(configured);
+      if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+        return parsed.toString();
+      }
+    } catch {
+      return null;
+    }
+  }
+  const appUrl = process.env.APP_URL?.trim();
+  if (appUrl && !appUrl.includes("MY_APP_URL")) {
+    try {
+      const base = new URL(appUrl);
+      if (base.protocol === "https:" || base.protocol === "http:") {
+        return new URL("/api/mpesa-callback", base).toString();
+      }
+    } catch {
+    }
+  }
+  const rawHost = (req.get("x-forwarded-host") || req.get("host") || "").split(",")[0].trim();
+  const proto = req.get("x-forwarded-proto") === "http" ? "http" : "https";
+  if (rawHost && /^[a-zA-Z0-9.-]+(:\d{1,5})?$/.test(rawHost)) {
+    try {
+      const derived = new URL(`${proto}://${rawHost}/api/mpesa-callback`);
+      return derived.toString();
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+function resolveShortcodes() {
+  const paybill = getPaymentCreds().daraja.shortcodePaybill?.trim() || "";
+  const buygoods = getPaymentCreds().daraja.shortcodeBuygoods?.trim() || "";
+  if (!buygoods) return null;
+  return {
+    businessShortCode: paybill || buygoods,
+    partyB: buygoods,
+    transactionType: "CustomerBuyGoodsOnline"
+  };
+}
+async function getDarajaAccessToken() {
+  if (cachedToken2 && Date.now() < cachedToken2.expiresAt) {
+    return cachedToken2.token;
+  }
+  const consumerKey = getPaymentCreds().daraja.consumerKey?.trim();
+  const consumerSecret = getPaymentCreds().daraja.consumerSecret?.trim();
+  if (!consumerKey || !consumerSecret) {
+    throw new Error("Missing DARAJA_CONSUMER_KEY or DARAJA_CONSUMER_SECRET");
+  }
+  const basic = Buffer.from(`${consumerKey}:${consumerSecret}`).toString("base64");
+  const resp = await fetch(
+    `${getDarajaBaseUrl()}/oauth/v1/generate?grant_type=client_credentials`,
+    {
+      method: "GET",
+      headers: {
+        Authorization: `Basic ${basic}`
+      }
+    }
+  );
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok || !data.access_token) {
+    throw new Error(data.errorMessage || `Daraja auth failed (${resp.status})`);
+  }
+  const ttlSec = Math.max(60, Number.parseInt(data.expires_in || "3599", 10) - 60);
+  cachedToken2 = {
+    token: data.access_token,
+    expiresAt: Date.now() + ttlSec * 1e3
+  };
+  return data.access_token;
+}
+async function queryDarajaStkStatus(session) {
+  const passkey = getPaymentCreds().daraja.passkey?.trim();
+  const codes = resolveShortcodes();
+  if (!passkey || !codes) return;
+  const accessToken = await getDarajaAccessToken();
+  const timestamp = getNairobiTimestamp();
+  const password = Buffer.from(`${codes.businessShortCode}${passkey}${timestamp}`).toString(
+    "base64"
+  );
+  const resp = await fetch(`${getDarajaBaseUrl()}/mpesa/stkpushquery/v1/query`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      BusinessShortCode: codes.businessShortCode,
+      Password: password,
+      Timestamp: timestamp,
+      CheckoutRequestID: session.checkoutRequestId
+    })
+  });
+  const data = await resp.json().catch(() => ({}));
+  if (data.errorCode === "500.001.1001") {
+    return;
+  }
+  if (data.ResultCode !== void 0) {
+    const codeStr = String(data.ResultCode);
+    if (codeStr === "0") {
+      session.status = "completed";
+      session.resultCode = 0;
+      session.resultDesc = data.ResultDesc || "Confirmed via M-Pesa";
+    } else {
+      session.status = "failed";
+      session.resultCode = data.ResultCode;
+      session.resultDesc = data.ResultDesc || "Transaction cancelled or failed";
+    }
+  }
+}
+async function buildApp(options = {}) {
+  const app2 = express();
+  app2.set("trust proxy", 1);
+  app2.use(express.json({ limit: "300kb" }));
+  const { initDb: initDb2, initStkSessions: initStkSessions2, initFeedStore: initFeedStore2 } = await Promise.resolve().then(() => (init_db(), db_exports));
+  const { registerAdminRoutes: registerAdminRoutes2 } = await Promise.resolve().then(() => (init_api(), api_exports));
+  const { registerMessagesRoutes: registerMessagesRoutes2 } = await Promise.resolve().then(() => (init_messages(), messages_exports));
+  await initDb2();
+  initStkSessions2();
+  initFeedStore2();
+  registerAdminRoutes2(app2);
+  registerMessagesRoutes2(app2);
+  app2.get("/api/mpesa-config", (_req, res) => {
+    const creds = getPaymentCreds().daraja;
+    const configured = Boolean(
+      creds.consumerKey?.trim() && creds.consumerSecret?.trim() && creds.passkey?.trim()
+    );
+    const supportsBuygoods = Boolean(creds.shortcodeBuygoods?.trim());
+    res.json({
+      configured: configured && supportsBuygoods,
+      env: getDarajaEnv(),
+      supportsPaybill: false,
+      supportsBuygoods
+    });
+  });
+  app2.post("/api/mpesa-stk", async (req, res) => {
+    try {
+      const body = req.body || {};
+      const normalizedPhone = normalizeKenyaPhone(body.phone);
+      if (!normalizedPhone) {
+        res.status(400).json({
+          error: "Enter a valid Kenyan M-Pesa phone number (e.g. 0712345678 or 254712345678)."
+        });
+        return;
+      }
+      const parsedAmount = Math.round(Number(body.amount));
+      if (!Number.isFinite(parsedAmount) || parsedAmount < 1 || parsedAmount > 15e4) {
+        res.status(400).json({
+          error: "Amount must be between KSh 1 and KSh 150,000."
+        });
+        return;
+      }
+      const tillType = "buygoods";
+      const darajaCreds = getPaymentCreds().daraja;
+      const passkey = darajaCreds.passkey?.trim();
+      const consumerKey = darajaCreds.consumerKey?.trim();
+      const consumerSecret = darajaCreds.consumerSecret?.trim();
+      const codes = resolveShortcodes();
+      const callbackUrl = resolveCallbackUrl(req);
+      if (!consumerKey || !consumerSecret || !passkey || !codes || !callbackUrl) {
+        res.status(503).json({
+          missingCredentials: true,
+          error: "Safaricom Daraja M-Pesa Till credentials are not configured on the server yet. Set DARAJA_CONSUMER_KEY, DARAJA_CONSUMER_SECRET, DARAJA_PASSKEY, DARAJA_SHORTCODE_BUYGOODS, and DARAJA_CALLBACK_URL."
+        });
+        return;
+      }
+      const accessToken = await getDarajaAccessToken();
+      const timestamp = getNairobiTimestamp();
+      const password = Buffer.from(
+        `${codes.businessShortCode}${passkey}${timestamp}`
+      ).toString("base64");
+      const rawRef = typeof body.accountReference === "string" ? body.accountReference : "ZelionFX";
+      const accountReference = rawRef.replace(/[^a-zA-Z0-9]/g, "").slice(0, 12) || "ZelionFX";
+      const stkPayload = {
+        BusinessShortCode: codes.businessShortCode,
+        Password: password,
+        Timestamp: timestamp,
+        TransactionType: codes.transactionType,
+        Amount: parsedAmount,
+        PartyA: normalizedPhone,
+        PartyB: codes.partyB,
+        PhoneNumber: normalizedPhone,
+        CallBackURL: callbackUrl,
+        AccountReference: accountReference,
+        TransactionDesc: "ZelionFX Deposit"
+      };
+      const darajaResp = await fetch(
+        `${getDarajaBaseUrl()}/mpesa/stkpush/v1/processrequest`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(stkPayload)
+        }
+      );
+      const darajaData = await darajaResp.json().catch(() => ({}));
+      if (!darajaResp.ok || darajaData.ResponseCode !== "0" || !darajaData.CheckoutRequestID) {
+        res.status(400).json({
+          error: darajaData.errorMessage || darajaData.ResponseDescription || "Failed to initiate M-Pesa STK Push."
+        });
+        return;
+      }
+      const session = {
+        checkoutRequestId: darajaData.CheckoutRequestID,
+        merchantRequestId: darajaData.MerchantRequestID || "",
+        phone: normalizedPhone,
+        amountKes: parsedAmount,
+        tillType,
+        status: "pending",
+        createdAt: Date.now(),
+        lastQueriedAt: Date.now()
+      };
+      putStkSession(session);
+      res.json({
+        checkoutRequestId: session.checkoutRequestId,
+        merchantRequestId: session.merchantRequestId,
+        customerMessage: darajaData.CustomerMessage || "Success. Request accepted for processing. Check your phone for the M-Pesa prompt.",
+        responseDescription: darajaData.ResponseDescription || "Success",
+        status: session.status
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "M-Pesa STK request failed.";
+      res.status(502).json({ error: msg });
+    }
+  });
+  app2.post("/api/mpesa-callback", (req, res) => {
+    try {
+      const stkCallback = req.body?.Body?.stkCallback;
+      if (stkCallback?.CheckoutRequestID) {
+        const updated = mutateStkSession(stkCallback.CheckoutRequestID, (session) => {
+          if (session.status === "pending" && (!session.merchantRequestId || !stkCallback.MerchantRequestID || session.merchantRequestId === stkCallback.MerchantRequestID)) {
+            session.resultCode = stkCallback.ResultCode;
+            session.resultDesc = stkCallback.ResultDesc || "";
+            if (stkCallback.ResultCode === 0) {
+              const items = stkCallback.CallbackMetadata?.Item || [];
+              const receiptItem = items.find((i) => i.Name === "MpesaReceiptNumber");
+              const amountItem = items.find((i) => i.Name === "Amount");
+              const dateItem = items.find((i) => i.Name === "TransactionDate");
+              const paidAmount = amountItem?.Value !== void 0 ? Number(amountItem.Value) : session.amountKes;
+              if (Number.isFinite(paidAmount) && paidAmount >= session.amountKes) {
+                session.status = "completed";
+                if (receiptItem?.Value !== void 0) {
+                  session.mpesaReceiptNumber = String(receiptItem.Value);
+                }
+                if (dateItem?.Value !== void 0) {
+                  session.transactionDate = String(dateItem.Value);
+                }
+              } else {
+                session.status = "failed";
+                session.resultDesc = "Paid amount mismatch";
+              }
+            } else {
+              session.status = "failed";
+            }
+          }
+        });
+        void updated;
+      }
+    } catch {
+    }
+    res.json({ ResultCode: 0, ResultDesc: "Accepted" });
+  });
+  app2.get("/api/mpesa-status/:checkoutRequestId", async (req, res) => {
+    const rawId = req.params.checkoutRequestId;
+    if (typeof rawId !== "string" || !/^[a-zA-Z0-9_\-:.]{6,120}$/.test(rawId)) {
+      res.status(400).json({ error: "Invalid checkoutRequestId" });
+      return;
+    }
+    const session = getStkSession(rawId);
+    if (!session) {
+      res.status(404).json({ error: "STK session not found or expired" });
+      return;
+    }
+    if (session.status === "pending" && Date.now() - session.lastQueriedAt >= 4e3) {
+      mutateStkSession(rawId, (s) => {
+        s.lastQueriedAt = Date.now();
+      });
+      try {
+        await queryDarajaStkStatus(session);
+        mutateStkSession(rawId, () => void 0);
+      } catch {
+      }
+    }
+    res.json({
+      checkoutRequestId: session.checkoutRequestId,
+      status: session.status,
+      amountKes: session.amountKes,
+      mpesaReceiptNumber: session.mpesaReceiptNumber || null,
+      resultDesc: session.resultDesc || null
+    });
+  });
+  if (options.dev) {
+    app2.use((req, _res, next) => {
+      if (req.path.startsWith("/admin") && !path2.extname(req.path)) {
+        req.url = "/admin.html";
+      }
+      next();
+    });
+    const { createServer } = await import("vite");
+    const vite = await createServer({
+      server: { middlewareMode: true },
+      appType: "spa"
+    });
+    app2.use(vite.middlewares);
+  } else if (options.static) {
+    const distDir = path2.resolve(__dirname, "..", "dist");
+    app2.use(express.static(distDir));
+    app2.get(["/admin", "/admin/*"], (_req, res) => {
+      const adminFile = path2.join(distDir, "admin.html");
+      if (fs3.existsSync(adminFile)) {
+        res.sendFile(adminFile);
+      } else {
+        res.status(404).send("Admin build output not found");
+      }
+    });
+    app2.get("*", (_req, res) => {
+      const indexFile = path2.join(distDir, "index.html");
+      if (fs3.existsSync(indexFile)) {
+        res.sendFile(indexFile);
+      } else {
+        res.status(404).send("Build output not found");
+      }
+    });
+  }
+  return app2;
+}
+
+// server/entry-api.ts
+var app;
+try {
+  app = await buildApp();
+} catch (err) {
+  console.error("[api] app init failed \u2014 serving degraded handler:", err);
+  app = express2();
+  app.use(express2.json({ limit: "300kb" }));
+  app.use("/api", (_req, res) => {
+    res.status(503).json({
+      error: "Server still initializing \u2014 retry in a moment.",
+      detail: err instanceof Error ? err.message : String(err)
+    });
+  });
+}
+var entry_api_default = app;
+export {
+  entry_api_default as default
+};

@@ -18,5 +18,7 @@ local.properties
 
 .vercel
 
-# Generated serverless function bundle (built by npm run build:api)
-api/index.mjs
+# NOTE: api/index.mjs (the generated serverless bundle) is intentionally NOT
+# ignored: Vercel validates vercel.json `functions` patterns against repo
+# files before running the build command, so the bundle must be committed.
+# The build regenerates it anyway.
