@@ -9,7 +9,7 @@
  * init failure yields a handler that answers instead of crashing the lambda.
  */
 import express, { Express } from 'express';
-import { buildApp } from '../server/app';
+import { buildApp } from './app';
 
 let app: Express;
 
