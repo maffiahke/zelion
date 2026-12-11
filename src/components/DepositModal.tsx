@@ -38,6 +38,24 @@ export const DepositModal: React.FC<DepositModalProps> = ({
   const [step, setStep] = useState<'form' | 'pending' | 'completed' | 'submitted'>('form');
   const [checkoutId, setCheckoutId] = useState<string | null>(null);
   const [customerMessage, setCustomerMessage] = useState('');
+
+  // Deposit methods follow the admin console toggles (Settings → Payment Methods)
+  const availableMethods = (
+    [
+      { id: 'mpesa', label: 'MPESA', enabled: settings.mpesa_enabled },
+      { id: 'crypto', label: 'Crypto (BTC / USDT)', enabled: settings.nowpayments_enabled },
+      { id: 'tigopesa', label: settings.tigopesa_name, enabled: settings.tigopesa_enabled },
+      { id: 'airtel', label: settings.airtel_name, enabled: settings.airtel_enabled },
+    ] as const
+  ).filter((m) => m.enabled);
+
+  // If the selected method gets disabled while the modal is open, fall back
+  // to the first available one.
+  useEffect(() => {
+    if (availableMethods.length && !availableMethods.some((m) => m.id === method)) {
+      setMethod(availableMethods[0].id);
+    }
+  }, [availableMethods, method]);
   const [receiptNumber, setReceiptNumber] = useState<string | null>(null);
   const [submittedSummary, setSubmittedSummary] = useState<{
     coinSymbol: string;
@@ -294,14 +312,7 @@ export const DepositModal: React.FC<DepositModalProps> = ({
         ) : (
           <>
             <div className="grid grid-cols-2 gap-1.5">
-              {(
-                [
-                  { id: 'mpesa', label: 'MPESA' },
-                  { id: 'crypto', label: 'Crypto (BTC / USDT)' },
-                  { id: 'tigopesa', label: settings.tigopesa_name },
-                  { id: 'airtel', label: settings.airtel_name },
-                ] as const
-              ).map((m) => (
+              {availableMethods.map((m) => (
                 <button
                   key={m.id}
                   type="button"

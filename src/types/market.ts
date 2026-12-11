@@ -58,6 +58,7 @@ export interface PublicSettings {
   welcome_bonus_percent: number;
   welcome_bonus_min_deposit_kes: number;
   winning_toast_enabled: boolean;
+  mpesa_enabled: boolean;
   tigopesa_enabled: boolean;
   tigopesa_paybill: string;
   tigopesa_name: string;

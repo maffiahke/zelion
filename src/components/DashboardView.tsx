@@ -124,6 +124,24 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [depError, setDepError] = useState('');
   const depAbortRef = useRef<AbortController | null>(null);
 
+  // Deposit methods follow the admin console toggles (Admin → Payment Methods)
+  const depMethodsAvailable = (
+    [
+      { id: 'M-Pesa', enabled: settings.mpesa_enabled },
+      { id: 'Tigo Pesa', enabled: settings.tigopesa_enabled },
+      { id: 'Airtel', enabled: settings.airtel_enabled },
+      { id: 'Crypto', enabled: settings.nowpayments_enabled },
+    ] as const
+  ).filter((m) => m.enabled);
+
+  // If the selected method gets disabled while the view is open, fall back
+  // to the first available one.
+  useEffect(() => {
+    if (depMethodsAvailable.length && !depMethodsAvailable.some((m) => m.id === depMethod)) {
+      setDepMethod(depMethodsAvailable[0].id);
+    }
+  }, [depMethodsAvailable, depMethod]);
+
   useEffect(() => {
     return () => {
       depAbortRef.current?.abort();
@@ -503,7 +521,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {(['M-Pesa', 'Tigo Pesa', 'Airtel', 'Crypto'] as const).map((m) => (
+                {depMethodsAvailable.map(({ id: m }) => (
                   <button
                     key={m}
                     type="button"

@@ -38,6 +38,7 @@ export const PUBLIC_SETTINGS: PublicSettings = {
   welcome_bonus_percent: 50,
   welcome_bonus_min_deposit_kes: 300,
   winning_toast_enabled: false,
+  mpesa_enabled: true,
   tigopesa_enabled: true,
   tigopesa_paybill: '67994237',
   tigopesa_name: 'Tigo Pesa',

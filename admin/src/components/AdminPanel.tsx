@@ -1992,14 +1992,17 @@ const PaymentsTab: React.FC<{
 
     <FcmSection />
 
-    <SectionCard title="M-Pesa (Daraja STK Push)">
+    <SectionCard title="MPESA (Daraja STK Push)">
       <p className="text-[11px] text-slate-500 mb-3">
-        Sanlam auto STK rails; credentials (consumer key/secret, passkey, shortcode, callback) are
-        configured server-side via the <code className="text-slate-300">.env</code> file.
+        Safaricom auto STK rails; credentials (consumer key/secret, passkey, shortcode, callback) are
+        configured in the credentials card above and stored server-side.
       </p>
       <div className="flex items-center justify-between py-1">
-        <div className="text-sm font-bold">Show M-Pesa as primary method</div>
-        <span className="text-[10px] font-mono text-slate-500">Always on</span>
+        <div>
+          <div className="text-sm font-bold">Enabled</div>
+          <div className="text-[11px] text-slate-500">Show MPESA as a deposit method on the frontend</div>
+        </div>
+        <Toggle checked={settings.mpesa_enabled} onChange={(v) => patch({ mpesa_enabled: v })} />
       </div>
     </SectionCard>
 
