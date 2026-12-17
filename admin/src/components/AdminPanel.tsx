@@ -603,6 +603,10 @@ const OverviewTab: React.FC<{ data: AdminData }> = ({ data }) => {
 /* ──────────────────── Users ──────────────────── */
 interface EditUserState {
   user: AdminUserAccount;
+  username: string;
+  email: string;
+  bankName: string;
+  bankAccount: string;
   balance: string;
   bonus: string;
   referral: string;
@@ -631,6 +635,7 @@ const UsersTab: React.FC = () => {
   useEffect(() => subscribeAdmin((d) => setData(d)), []);
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<EditUserState | null>(null);
+  const [editError, setEditError] = useState('');
   const [adjusting, setAdjusting] = useState<AdjustState | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<AdminUserAccount | null>(null);
   // Contact details (phone/email) are redacted on screen until an admin opts in.
@@ -688,10 +693,15 @@ const UsersTab: React.FC = () => {
     });
   };
 
-  const saveEdit = () => {
+  const saveEdit = async () => {
     if (!editing) return;
     const wr = editing.winrate.trim();
-    updateAdminUser(editing.user.id, {
+    setEditError('');
+    const ok = await updateAdminUser(editing.user.id, {
+      username: editing.username.trim() || editing.user.username,
+      email: editing.email.trim() || editing.user.email,
+      bank_name: editing.bankName.trim(),
+      bank_account: editing.bankAccount.trim(),
       balance_kes: Math.max(0, Number(editing.balance) || 0),
       bonus_balance_kes: Math.max(0, Number(editing.bonus) || 0),
       referral_balance_kes: Math.max(0, Number(editing.referral) || 0),
@@ -700,6 +710,10 @@ const UsersTab: React.FC = () => {
         wr === '' ? null : Math.max(0, Math.min(100, Number(wr) || 0)),
       auto_withdraw: editing.autoWithdraw,
     });
+    if (!ok) {
+      setEditError('Save failed — the server did not accept the change. Check the connection and retry.');
+      return;
+    }
     setEditing(null);
   };
 
@@ -818,9 +832,14 @@ const UsersTab: React.FC = () => {
                       <button
                         type="button"
                         title="Edit balances & win rate"
-                        onClick={() =>
+                        onClick={() => {
+                          setEditError('');
                           setEditing({
                             user: u,
+                            username: u.username,
+                            email: u.email,
+                            bankName: u.bank_name || '',
+                            bankAccount: u.bank_account || '',
                             balance: String(u.balance_kes),
                             bonus: String(u.bonus_balance_kes),
                             referral: String(u.referral_balance_kes),
@@ -830,8 +849,8 @@ const UsersTab: React.FC = () => {
                                 ? ''
                                 : String(u.win_rate_override),
                             autoWithdraw: Boolean(u.auto_withdraw),
-                          })
-                        }
+                          });
+                        }}
                         className="p-1.5 rounded-md text-slate-400 hover:text-[#10b981] hover:bg-[#10b981]/10 transition-colors"
                       >
                         <Pencil className="w-3.5 h-3.5" />
@@ -943,6 +962,28 @@ const UsersTab: React.FC = () => {
       {editing && (
         <Modal title={`Edit · ${editing.user.username}`} onClose={() => setEditing(null)}>
           <div className="grid grid-cols-2 gap-3">
+            <TextField
+              label="Username"
+              value={editing.username}
+              onChange={(v) => setEditing({ ...editing, username: v })}
+            />
+            <TextField
+              label="Email"
+              value={editing.email}
+              onChange={(v) => setEditing({ ...editing, email: v })}
+            />
+            <TextField
+              label="Bank name"
+              value={editing.bankName}
+              onChange={(v) => setEditing({ ...editing, bankName: v })}
+            />
+            <TextField
+              label="Bank account number"
+              value={editing.bankAccount}
+              onChange={(v) => setEditing({ ...editing, bankAccount: v })}
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3 mt-3">
             <NumField
               label="Main balance (KSh)"
               value={Number(editing.balance)}
@@ -1045,10 +1086,13 @@ const UsersTab: React.FC = () => {
               </p>
             )}
           </div>
+          {editError && (
+            <p className="mt-3 text-[11px] font-semibold text-red-400">{editError}</p>
+          )}
           <div className="mt-4 flex gap-2">
             <button
               type="button"
-              onClick={saveEdit}
+              onClick={() => void saveEdit()}
               className="flex-1 h-10 rounded-lg bg-[#10b981] hover:bg-[#059669] text-black font-black text-xs transition-colors"
             >
               Save changes

@@ -88,11 +88,13 @@ export function registerAdminRoutes(app: Express): void {
   });
 
   // ---- Admin data plane (token protected) ----
-  app.get('/api/admin/state', (req, res) => {
+  app.get('/api/admin/state', guarded(async (req, res) => {
     if (!authed(req)) {
       res.status(401).json({ error: 'Unauthorized' });
       return;
     }
+    // Pull the latest rows so the console never shows stale serverless memory.
+    await db.refreshAdminState();
     const s = db.getAdminState();
     res.json({
       users: s.users,
@@ -101,7 +103,7 @@ export function registerAdminRoutes(app: Express): void {
       admin: { username: s.admin.username },
       dbOnline: db.isDbOnline(),
     });
-  });
+  }));
 
   app.put('/api/admin/users/:id', guarded(async (req, res) => {
     if (!authed(req)) {
@@ -113,13 +115,7 @@ export function registerAdminRoutes(app: Express): void {
       res.status(400).json({ error: 'Invalid user payload' });
       return;
     }
-    if (!authed(req)) {
-      // Public profile saves may not grant admin-only privileges.
-      delete body.auto_withdraw;
-      delete body.win_rate_override;
-      delete body.mpesa_balance_kes;
-    }
-    const existing = db.findUserById(req.params.id);
+    const existing = await db.getUserFresh(req.params.id);
     const status = (body.status as AdminUserAccount['status']) || existing?.status || 'active';
     const merged = existing
       ? await db.updateUser(req.params.id, body)
@@ -522,7 +518,7 @@ export function registerAdminRoutes(app: Express): void {
       res.status(400).json({ error: 'Missing phone or candidate' });
       return;
     }
-    const existing = db.findUserByPhone(phone);
+    const existing = await db.findUserByPhoneFresh(phone);
     if (existing) {
       if (existing.status !== 'active') {
         res.status(403).json({ ok: false, reason: existing.status });
@@ -541,14 +537,52 @@ export function registerAdminRoutes(app: Express): void {
     res.json({ ok: true, user: publicUser(created) });
   }));
 
-  app.get('/api/auth/user/:id', (req, res) => {
-    const user = db.findUserById(req.params.id);
+  app.get('/api/auth/user/:id', guarded(async (req, res) => {
+    const user = await db.getUserFresh(req.params.id);
     if (!user) {
       res.status(404).json({ error: 'Not found' });
       return;
     }
     res.json(publicUser(user));
-  });
+  }));
+
+  // Trader profile save. Only profile fields are accepted — balances and
+  // admin privileges can never be changed from here.
+  app.patch('/api/auth/user/:id', guarded(async (req, res) => {
+    const existing = await db.getUserFresh(req.params.id);
+    if (!existing) {
+      res.status(404).json({ error: 'User not found' });
+      return;
+    }
+    if (existing.status !== 'active') {
+      res.status(403).json({ error: 'Account is not active' });
+      return;
+    }
+    const body = (req.body || {}) as Partial<UserAccount>;
+    const patch: Partial<AdminUserAccount> = {};
+    if (typeof body.username === 'string' && body.username.trim()) {
+      patch.username = body.username.trim().slice(0, 60);
+    }
+    if (typeof body.email === 'string' && body.email.trim()) {
+      patch.email = body.email.trim().slice(0, 120);
+    }
+    if (typeof body.bank_name === 'string') {
+      patch.bank_name = body.bank_name.trim().slice(0, 80);
+    }
+    if (typeof body.bank_account === 'string') {
+      patch.bank_account = body.bank_account.trim().slice(0, 60);
+    }
+    if (Object.keys(patch).length === 0) {
+      res.status(400).json({ error: 'No profile fields to update' });
+      return;
+    }
+    const updated = await db.updateUser(existing.id, patch);
+    if (!updated) {
+      res.status(404).json({ error: 'User not found' });
+      return;
+    }
+    res.json({ ok: true, user: publicUser(updated) });
+  }));
 
   // Fire-and-forget welcome email after client-side registration
   app.post('/api/auth/welcome', (req, res) => {

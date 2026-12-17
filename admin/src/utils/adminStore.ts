@@ -180,12 +180,37 @@ export function upsertAdminUser(user: UserAccount, status: AdminUserAccount['sta
   void serverSend(`/api/admin/users/${user.id}`, 'PUT', { ...user, status });
 }
 
-export function updateAdminUser(id: string, patch: Partial<AdminUserAccount>): void {
+export async function updateAdminUser(
+  id: string,
+  patch: Partial<AdminUserAccount>
+): Promise<boolean> {
   setAdminData((d) => ({
     ...d,
     users: d.users.map((u) => (u.id === id ? { ...u, ...patch } : u)),
   }));
-  void serverSend(`/api/admin/users/${id}`, 'PATCH', patch);
+  try {
+    const res = await fetch(`/api/admin/users/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
+      body: JSON.stringify(patch),
+    });
+    if (!res.ok) {
+      // Put the server's truth back so the UI never keeps an unsaved change.
+      await bootstrap(true);
+      return false;
+    }
+    const data = (await res.json().catch(() => ({}))) as { user?: AdminUserAccount };
+    if (data.user) {
+      setAdminData((d) => ({
+        ...d,
+        users: d.users.map((u) => (u.id === id ? { ...u, ...data.user } : u)),
+      }));
+    }
+    return true;
+  } catch {
+    await bootstrap(true);
+    return false;
+  }
 }
 
 // ---- Receipt "New M-PESA balance" (simulated wallet, no effect on money balances) ----

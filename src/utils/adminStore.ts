@@ -461,6 +461,34 @@ export function loadPublicSettings(): PublicSettings {
   return normalizeSettings(getAdminData().settings);
 }
 
+/** Save the signed-in trader's own profile fields to the server (Neon). */
+export async function saveUserProfile(
+  id: string,
+  patch: { username?: string; email?: string; bank_name?: string; bank_account?: string }
+): Promise<{ ok: boolean; user?: UserAccount }> {
+  try {
+    const res = await fetch(`/api/auth/user/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    });
+    if (!res.ok) return { ok: false };
+    const data = (await res.json()) as { ok?: boolean; user?: UserAccount };
+    if (!data.user) return { ok: false };
+    serverOnline = true;
+    // Keep the local mirror in step so the admin view picks up the new details.
+    setAdminData((d) => ({
+      ...d,
+      users: d.users.map((u) =>
+        u.id === id ? ({ ...u, ...data.user } as AdminUserAccount) : u
+      ),
+    }));
+    return { ok: true, user: data.user };
+  } catch {
+    return { ok: false };
+  }
+}
+
 // ---- Trader auth against the server user registry ----
 export interface TraderLoginResult {
   ok: boolean;

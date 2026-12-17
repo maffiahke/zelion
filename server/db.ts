@@ -151,22 +151,54 @@ export function getAdminState(): AdminData {
 
 export async function upsertUser(user: UserAccount, status: AdminUserAccount['status']): Promise<AdminUserAccount> {
   const idx = state.users.findIndex((u) => u.id === user.id || u.phone === user.phone);
-  const entry: AdminUserAccount = { ...user, status } as AdminUserAccount;
   if (idx >= 0) {
-    state.users[idx] = { ...state.users[idx], ...entry, status: state.users[idx].status };
-  } else {
-    state.users.unshift(entry);
+    // Keep the existing account id: a new registration with the same phone
+    // must update that account, never fork a second id into the database.
+    const existing = state.users[idx];
+    state.users[idx] = {
+      ...existing,
+      ...user,
+      id: existing.id,
+      status: existing.status,
+    } as AdminUserAccount;
+    await persistUser(existing.id);
+    return state.users[idx];
   }
+  const entry: AdminUserAccount = { ...user, status } as AdminUserAccount;
+  state.users.unshift(entry);
   await persistUser(entry.id);
-  return state.users[Math.max(0, idx >= 0 ? idx : 0)];
+  return entry;
 }
 
 export async function updateUser(id: string, patch: Partial<AdminUserAccount>): Promise<AdminUserAccount | null> {
   const idx = state.users.findIndex((u) => u.id === id);
-  if (idx < 0) return null;
-  state.users[idx] = { ...state.users[idx], ...patch };
+  let current = idx >= 0 ? state.users[idx] : undefined;
+  // Serverless instances keep their own module memory. Read the latest row
+  // first so a stale instance never overwrites fields saved by another one.
+  if (dbOnline) {
+    try {
+      const rows = (await db()`SELECT v FROM zfx_users WHERE id = ${id}`) as Array<{
+        v: AdminUserAccount;
+      }>;
+      const fresh = rows[0]?.v;
+      if (fresh) {
+        current = { ...(current || {}), ...fresh } as AdminUserAccount;
+      } else if (idx < 0) {
+        return null;
+      }
+    } catch (err) {
+      logPersistError('user refresh', err);
+    }
+  }
+  if (!current) return null;
+  const merged = { ...current, ...patch, id } as AdminUserAccount;
+  if (idx >= 0) {
+    state.users[idx] = merged;
+  } else {
+    state.users.unshift(merged);
+  }
   await persistUser(id);
-  return state.users[idx];
+  return merged;
 }
 
 export async function deleteUser(id: string): Promise<void> {
@@ -476,6 +508,81 @@ export function findUserByPhone(phone: string): AdminUserAccount | undefined {
 
 export function findUserById(id: string): AdminUserAccount | undefined {
   return state.users.find((u) => u.id === id);
+}
+
+/** Latest account row from Neon (falls back to memory when the DB is offline). */
+export async function getUserFresh(id: string): Promise<AdminUserAccount | undefined> {
+  if (dbOnline) {
+    try {
+      const rows = (await db()`SELECT v FROM zfx_users WHERE id = ${id}`) as Array<{
+        v: AdminUserAccount;
+      }>;
+      const fresh = rows[0]?.v;
+      if (!fresh) return undefined;
+      const idx = state.users.findIndex((u) => u.id === id);
+      if (idx >= 0) state.users[idx] = { ...state.users[idx], ...fresh };
+      else state.users.push(fresh);
+      return fresh;
+    } catch (err) {
+      logPersistError('user lookup', err);
+    }
+  }
+  return state.users.find((u) => u.id === id);
+}
+
+/** Latest account row for a phone number from Neon (falls back to memory). */
+export async function findUserByPhoneFresh(phone: string): Promise<AdminUserAccount | undefined> {
+  if (dbOnline) {
+    try {
+      const rows = (await db()`SELECT v FROM zfx_users WHERE v->>'phone' = ${phone} LIMIT 1`) as Array<{
+        v: AdminUserAccount;
+      }>;
+      const fresh = rows[0]?.v;
+      if (!fresh) return undefined;
+      const idx = state.users.findIndex((u) => u.id === fresh.id);
+      if (idx >= 0) state.users[idx] = { ...state.users[idx], ...fresh };
+      else state.users.unshift(fresh);
+      return fresh;
+    } catch (err) {
+      logPersistError('user phone lookup', err);
+    }
+  }
+  return state.users.find((u) => u.phone === phone);
+}
+
+/** Reload users/txns/settings from Neon so every admin request sees current data. */
+export async function refreshAdminState(): Promise<void> {
+  if (!dbOnline) return;
+  try {
+    const userRows = (await db()`SELECT id, v FROM zfx_users ORDER BY created_at ASC`) as Array<{
+      id: string;
+      v: AdminUserAccount;
+    }>;
+    const txnRows = (await db()`SELECT id, v FROM zfx_txns ORDER BY created_at ASC`) as Array<{
+      id: string;
+      v: AdminLedgerTxn;
+    }>;
+    const metaRows = (await db()`SELECT k, v FROM zfx_meta`) as Array<{
+      k: string;
+      v: unknown;
+    }>;
+    const metaMap = new Map(metaRows.map((r) => [r.k, r.v]));
+    const next = normalizeAdminData({
+      users: userRows.map((r) => r.v),
+      txns: txnRows.map((r) => r.v).reverse(),
+      settings: metaMap.get('settings') as PublicSettings | undefined,
+      admin: metaMap.get('admin') as AdminData['admin'] | undefined,
+    });
+    const creds = metaMap.get('payment_creds') as PaymentCreds | undefined;
+    if (creds) (next as AdminData & { paymentCreds?: PaymentCreds }).paymentCreds = creds;
+    const emailCfg = metaMap.get('email_config') as EmailConfig | undefined;
+    if (emailCfg) (next as AdminData & { emailConfig?: EmailConfig }).emailConfig = emailCfg;
+    const fcmCfg = metaMap.get('fcm_config') as FcmConfig | undefined;
+    if (fcmCfg) (next as AdminData & { fcmConfig?: FcmConfig }).fcmConfig = fcmCfg;
+    state = next;
+  } catch (err) {
+    logPersistError('state refresh', err);
+  }
 }
 
 // ---- Simulated M-Pesa wallet (the "New M-PESA balance" on payout receipts) ----

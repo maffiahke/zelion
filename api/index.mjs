@@ -250,6 +250,7 @@ __export(db_exports, {
   findFeedUser: () => findFeedUser,
   findUserById: () => findUserById,
   findUserByPhone: () => findUserByPhone,
+  findUserByPhoneFresh: () => findUserByPhoneFresh,
   getAdminState: () => getAdminState,
   getEmailConfig: () => getEmailConfig,
   getEmailConfigStatus: () => getEmailConfigStatus,
@@ -260,6 +261,7 @@ __export(db_exports, {
   getPaymentCredsStatus: () => getPaymentCredsStatus,
   getPushTokensForUser: () => getPushTokensForUser,
   getStkSession: () => getStkSession,
+  getUserFresh: () => getUserFresh,
   initDb: () => initDb,
   initFeedStore: () => initFeedStore,
   initStkSessions: () => initStkSessions,
@@ -273,6 +275,7 @@ __export(db_exports, {
   putPushToken: () => putPushToken,
   putStkSession: () => putStkSession,
   receiptMpesaBalance: () => receiptMpesaBalance,
+  refreshAdminState: () => refreshAdminState,
   removePushToken: () => removePushToken,
   resetMpesaWallet: () => resetMpesaWallet,
   saveAdminCreds: () => saveAdminCreds,
@@ -382,21 +385,47 @@ function getAdminState() {
 }
 async function upsertUser(user, status) {
   const idx = state.users.findIndex((u) => u.id === user.id || u.phone === user.phone);
-  const entry = { ...user, status };
   if (idx >= 0) {
-    state.users[idx] = { ...state.users[idx], ...entry, status: state.users[idx].status };
-  } else {
-    state.users.unshift(entry);
+    const existing = state.users[idx];
+    state.users[idx] = {
+      ...existing,
+      ...user,
+      id: existing.id,
+      status: existing.status
+    };
+    await persistUser(existing.id);
+    return state.users[idx];
   }
+  const entry = { ...user, status };
+  state.users.unshift(entry);
   await persistUser(entry.id);
-  return state.users[Math.max(0, idx >= 0 ? idx : 0)];
+  return entry;
 }
 async function updateUser(id, patch) {
   const idx = state.users.findIndex((u) => u.id === id);
-  if (idx < 0) return null;
-  state.users[idx] = { ...state.users[idx], ...patch };
+  let current = idx >= 0 ? state.users[idx] : void 0;
+  if (dbOnline) {
+    try {
+      const rows = await db()`SELECT v FROM zfx_users WHERE id = ${id}`;
+      const fresh = rows[0]?.v;
+      if (fresh) {
+        current = { ...current || {}, ...fresh };
+      } else if (idx < 0) {
+        return null;
+      }
+    } catch (err) {
+      logPersistError("user refresh", err);
+    }
+  }
+  if (!current) return null;
+  const merged = { ...current, ...patch, id };
+  if (idx >= 0) {
+    state.users[idx] = merged;
+  } else {
+    state.users.unshift(merged);
+  }
   await persistUser(id);
-  return state.users[idx];
+  return merged;
 }
 async function deleteUser(id) {
   state.users = state.users.filter((u) => u.id !== id);
@@ -621,6 +650,62 @@ function findUserByPhone(phone) {
 }
 function findUserById(id) {
   return state.users.find((u) => u.id === id);
+}
+async function getUserFresh(id) {
+  if (dbOnline) {
+    try {
+      const rows = await db()`SELECT v FROM zfx_users WHERE id = ${id}`;
+      const fresh = rows[0]?.v;
+      if (!fresh) return void 0;
+      const idx = state.users.findIndex((u) => u.id === id);
+      if (idx >= 0) state.users[idx] = { ...state.users[idx], ...fresh };
+      else state.users.push(fresh);
+      return fresh;
+    } catch (err) {
+      logPersistError("user lookup", err);
+    }
+  }
+  return state.users.find((u) => u.id === id);
+}
+async function findUserByPhoneFresh(phone) {
+  if (dbOnline) {
+    try {
+      const rows = await db()`SELECT v FROM zfx_users WHERE v->>'phone' = ${phone} LIMIT 1`;
+      const fresh = rows[0]?.v;
+      if (!fresh) return void 0;
+      const idx = state.users.findIndex((u) => u.id === fresh.id);
+      if (idx >= 0) state.users[idx] = { ...state.users[idx], ...fresh };
+      else state.users.unshift(fresh);
+      return fresh;
+    } catch (err) {
+      logPersistError("user phone lookup", err);
+    }
+  }
+  return state.users.find((u) => u.phone === phone);
+}
+async function refreshAdminState() {
+  if (!dbOnline) return;
+  try {
+    const userRows = await db()`SELECT id, v FROM zfx_users ORDER BY created_at ASC`;
+    const txnRows = await db()`SELECT id, v FROM zfx_txns ORDER BY created_at ASC`;
+    const metaRows = await db()`SELECT k, v FROM zfx_meta`;
+    const metaMap = new Map(metaRows.map((r) => [r.k, r.v]));
+    const next = normalizeAdminData({
+      users: userRows.map((r) => r.v),
+      txns: txnRows.map((r) => r.v).reverse(),
+      settings: metaMap.get("settings"),
+      admin: metaMap.get("admin")
+    });
+    const creds = metaMap.get("payment_creds");
+    if (creds) next.paymentCreds = creds;
+    const emailCfg = metaMap.get("email_config");
+    if (emailCfg) next.emailConfig = emailCfg;
+    const fcmCfg = metaMap.get("fcm_config");
+    if (fcmCfg) next.fcmConfig = fcmCfg;
+    state = next;
+  } catch (err) {
+    logPersistError("state refresh", err);
+  }
 }
 function seedMpesaBalance(id) {
   let hash = 7;
@@ -1367,11 +1452,12 @@ function registerAdminRoutes(app2) {
     }
     res.json({ ok: true, token: issueToken(), username: creds.username });
   });
-  app2.get("/api/admin/state", (req, res) => {
+  app2.get("/api/admin/state", guarded(async (req, res) => {
     if (!authed(req)) {
       res.status(401).json({ error: "Unauthorized" });
       return;
     }
+    await refreshAdminState();
     const s = getAdminState();
     res.json({
       users: s.users,
@@ -1380,7 +1466,7 @@ function registerAdminRoutes(app2) {
       admin: { username: s.admin.username },
       dbOnline: isDbOnline()
     });
-  });
+  }));
   app2.put("/api/admin/users/:id", guarded(async (req, res) => {
     if (!authed(req)) {
       res.status(401).json({ error: "Unauthorized" });
@@ -1391,12 +1477,7 @@ function registerAdminRoutes(app2) {
       res.status(400).json({ error: "Invalid user payload" });
       return;
     }
-    if (!authed(req)) {
-      delete body.auto_withdraw;
-      delete body.win_rate_override;
-      delete body.mpesa_balance_kes;
-    }
-    const existing = findUserById(req.params.id);
+    const existing = await getUserFresh(req.params.id);
     const status = body.status || existing?.status || "active";
     const merged = existing ? await updateUser(req.params.id, body) : await upsertUser({ ...body, id: req.params.id }, status);
     res.json({ ok: true, user: merged });
@@ -1697,7 +1778,7 @@ function registerAdminRoutes(app2) {
       res.status(400).json({ error: "Missing phone or candidate" });
       return;
     }
-    const existing = findUserByPhone(phone);
+    const existing = await findUserByPhoneFresh(phone);
     if (existing) {
       if (existing.status !== "active") {
         res.status(403).json({ ok: false, reason: existing.status });
@@ -1713,14 +1794,49 @@ function registerAdminRoutes(app2) {
     const created = await upsertUser(cleanCandidate, "active");
     res.json({ ok: true, user: publicUser(created) });
   }));
-  app2.get("/api/auth/user/:id", (req, res) => {
-    const user = findUserById(req.params.id);
+  app2.get("/api/auth/user/:id", guarded(async (req, res) => {
+    const user = await getUserFresh(req.params.id);
     if (!user) {
       res.status(404).json({ error: "Not found" });
       return;
     }
     res.json(publicUser(user));
-  });
+  }));
+  app2.patch("/api/auth/user/:id", guarded(async (req, res) => {
+    const existing = await getUserFresh(req.params.id);
+    if (!existing) {
+      res.status(404).json({ error: "User not found" });
+      return;
+    }
+    if (existing.status !== "active") {
+      res.status(403).json({ error: "Account is not active" });
+      return;
+    }
+    const body = req.body || {};
+    const patch = {};
+    if (typeof body.username === "string" && body.username.trim()) {
+      patch.username = body.username.trim().slice(0, 60);
+    }
+    if (typeof body.email === "string" && body.email.trim()) {
+      patch.email = body.email.trim().slice(0, 120);
+    }
+    if (typeof body.bank_name === "string") {
+      patch.bank_name = body.bank_name.trim().slice(0, 80);
+    }
+    if (typeof body.bank_account === "string") {
+      patch.bank_account = body.bank_account.trim().slice(0, 60);
+    }
+    if (Object.keys(patch).length === 0) {
+      res.status(400).json({ error: "No profile fields to update" });
+      return;
+    }
+    const updated = await updateUser(existing.id, patch);
+    if (!updated) {
+      res.status(404).json({ error: "User not found" });
+      return;
+    }
+    res.json({ ok: true, user: publicUser(updated) });
+  }));
   app2.post("/api/auth/welcome", (req, res) => {
     const { userId, email, username } = req.body || {};
     const addr = email?.trim() || "";

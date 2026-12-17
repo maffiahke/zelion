@@ -64,6 +64,7 @@ import {
   loadPublicSettings,
   loginUserByPhone,
   recordLedgerTxn,
+  saveUserProfile,
   subscribeAdmin,
 } from './utils/adminStore';
 
@@ -296,6 +297,13 @@ export default function App() {
         }
         const next = {
           ...cur,
+          username: remote.username ?? cur.username,
+          email: remote.email ?? cur.email,
+          phone: remote.phone ?? cur.phone,
+          bank_name: remote.bank_name ?? cur.bank_name,
+          bank_account: remote.bank_account ?? cur.bank_account,
+          country_code: remote.country_code ?? cur.country_code,
+          country_name: remote.country_name ?? cur.country_name,
           balance_kes: remote.balance_kes,
           bonus_balance_kes: remote.bonus_balance_kes,
           referral_balance_kes: remote.referral_balance_kes,
@@ -951,6 +959,27 @@ export default function App() {
           onUpdateUser={(u) => {
             setUser(u);
             saveUser(u);
+            void saveUserProfile(u.id, {
+              username: u.username,
+              email: u.email,
+              bank_name: u.bank_name,
+              bank_account: u.bank_account,
+            }).then((res) => {
+              if (res.ok && res.user) {
+                setUser((prev) => {
+                  if (!prev || prev.id !== u.id) return prev;
+                  const merged = { ...prev, ...res.user };
+                  saveUser(merged);
+                  return merged;
+                });
+              } else {
+                pushToast({
+                  kind: 'error',
+                  title: 'Profile not saved',
+                  subtitle: 'Check your connection and try again.',
+                });
+              }
+            });
           }}
           onDeposit={handleDepositConfirmed}
           onWithdraw={handleWithdraw}
