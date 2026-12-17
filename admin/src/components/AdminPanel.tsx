@@ -2501,12 +2501,17 @@ const SettingsTab: React.FC<{
 /* ──────────────────── Admin account ──────────────────── */
 const AccountTab: React.FC<{
   admin: { username: string; password: string };
-  onSave: (c: { username: string; password: string }) => void;
+  onSave: (c: {
+    username: string;
+    password: string;
+    currentPassword: string;
+  }) => Promise<{ ok: boolean; error?: string }>;
 }> = ({ admin, onSave }) => {
   const [username, setUsername] = useState(admin.username);
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
+  const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   return (
@@ -2564,9 +2569,10 @@ const AccountTab: React.FC<{
 
           <button
             type="button"
-            onClick={() => {
-              if (current !== admin.password) {
-                setMsg({ ok: false, text: 'Current password is incorrect.' });
+            disabled={saving}
+            onClick={async () => {
+              if (!current) {
+                setMsg({ ok: false, text: 'Enter your current password.' });
                 return;
               }
               if (next.length < 6) {
@@ -2577,15 +2583,28 @@ const AccountTab: React.FC<{
                 setMsg({ ok: false, text: 'New passwords do not match.' });
                 return;
               }
-              onSave({ username: username.trim() || admin.username, password: next });
+              setSaving(true);
+              setMsg(null);
+              // The server holds the real password and verifies it, so wait for
+              // the answer instead of assuming success.
+              const res = await onSave({
+                username: username.trim() || admin.username,
+                password: next,
+                currentPassword: current,
+              });
+              setSaving(false);
+              if (!res.ok) {
+                setMsg({ ok: false, text: res.error || 'Could not update the credentials.' });
+                return;
+              }
               setCurrent('');
               setNext('');
               setConfirm('');
-              setMsg({ ok: true, text: 'Credentials updated.' });
+              setMsg({ ok: true, text: 'Password updated. Use it on your next sign-in.' });
             }}
-            className="w-full h-10 rounded-lg bg-[#10b981] hover:bg-[#059669] text-black font-black text-xs transition-colors"
+            className="w-full h-10 rounded-lg bg-[#10b981] hover:bg-[#059669] text-black font-black text-xs transition-colors disabled:opacity-50"
           >
-            Update credentials
+            {saving ? 'Updating…' : 'Update credentials'}
           </button>
         </div>
       </SectionCard>

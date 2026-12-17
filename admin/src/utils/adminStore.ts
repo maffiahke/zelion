@@ -1,4 +1,4 @@
-import { AdminCredentials, AdminData, AdminLedgerTxn, AdminUserAccount } from '../types/admin';
+import { AdminData, AdminLedgerTxn, AdminUserAccount } from '../types/admin';
 import { PublicSettings, UserAccount } from '../types/market';
 import { buildAdminData, normalizeAdminData, normalizeSettings } from '../data/adminSeed';
 
@@ -120,6 +120,11 @@ export async function bootstrap(force = false): Promise<void> {
     const wasOnline = serverOnline;
     serverOnline = true;
     const next = normalizeAdminData(raw);
+    // The server never returns the admin password; keep the cached one so the
+    // account tab does not lose what it knows before the next successful save.
+    if (cache && !next.admin.password && cache.admin.password) {
+      next.admin = { ...next.admin, password: cache.admin.password };
+    }
     const changed =
       !cache ||
       JSON.stringify(cache.users) !== JSON.stringify(next.users) ||
@@ -491,9 +496,38 @@ export function logoutAdmin(): void {
   }
 }
 
-export function updateAdminCredentials(creds: AdminCredentials): void {
-  setAdminData((d) => ({ ...d, admin: creds }));
-  void serverSend('/api/admin/credentials', 'PUT', creds);
+/**
+ * Change the console username/password. The server holds the real password and
+ * verifies `currentPassword` itself (it is never sent to the browser), so this
+ * has to await the response instead of optimistically saving.
+ */
+export async function updateAdminCredentials(creds: {
+  username: string;
+  password: string;
+  currentPassword: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const res = await fetch('/api/admin/credentials', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
+      body: JSON.stringify(creds),
+    });
+    const data = (await res.json().catch(() => ({}))) as { error?: string; username?: string };
+    if (res.status === 401) {
+      return { ok: false, error: 'Session expired — sign in again and retry.' };
+    }
+    if (!res.ok) {
+      return { ok: false, error: data.error || 'Could not update the credentials.' };
+    }
+    serverOnline = true;
+    setAdminData((d) => ({
+      ...d,
+      admin: { username: data.username || creds.username, password: creds.password },
+    }));
+    return { ok: true };
+  } catch {
+    return { ok: false, error: 'Could not reach the server. Check the connection and retry.' };
+  }
 }
 
 export function loadPublicSettings(): PublicSettings {

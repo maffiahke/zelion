@@ -395,13 +395,24 @@ export function registerAdminRoutes(app: Express): void {
       res.status(401).json({ error: 'Unauthorized' });
       return;
     }
-    const { username, password } = req.body as { username?: string; password?: string };
+    const { username, password, currentPassword } = req.body as {
+      username?: string;
+      password?: string;
+      currentPassword?: string;
+    };
     if (!username || !password || password.length < 6) {
       res.status(400).json({ error: 'Username and 6+ char password required' });
       return;
     }
+    // The stored password is never sent to the browser, so the current one must
+    // be verified here — the client cannot check it locally.
+    const creds = db.getAdminState().admin;
+    if (typeof currentPassword !== 'string' || currentPassword !== creds.password) {
+      res.status(403).json({ error: 'Current password is incorrect.' });
+      return;
+    }
     await db.saveAdminCreds({ username: username.trim(), password });
-    res.json({ ok: true });
+    res.json({ ok: true, username: username.trim() });
   }));
 
   // ---- Payment gateway credentials (stored server-side, secrets never returned raw) ----
