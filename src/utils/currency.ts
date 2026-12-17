@@ -4,19 +4,18 @@ import { CurrencyCode, UserAccount } from '../types/market';
 export const KENYA_COUNTRY_CODE = 'KE';
 
 /**
- * The currency an account is pinned to. Accounts registered in Kenya trade,
- * deposit and withdraw in KES; international accounts always see USD and
- * never a Kenyan reference (KSh, M-Pesa, Kenyan rate).
+ * Default currency for every account is USD. Kenyan accounts can switch
+ * to KES if they wish (see App toggleCurrency).
  */
 export function currencyForAccount(
-  user?: Pick<UserAccount, 'country_code' | 'phone'> | null
+  _user?: Pick<UserAccount, 'country_code' | 'phone'> | null
 ): CurrencyCode {
-  if (!user) return 'USD';
-  if (user.country_code) return user.country_code === KENYA_COUNTRY_CODE ? 'KES' : 'USD';
-  // Legacy rows saved before country codes: a +254 line is a Kenyan account.
-  return String(user.phone || '').replace(/[\s-]/g, '').startsWith('+254') ? 'KES' : 'USD';
+  return 'USD';
 }
 
 export function isKenyanAccount(user?: Pick<UserAccount, 'country_code' | 'phone'> | null): boolean {
-  return currencyForAccount(user) === 'KES';
+  if (!user) return false;
+  if (user.country_code) return user.country_code.toUpperCase() === KENYA_COUNTRY_CODE;
+  // Legacy rows saved before country codes: a +254 line is a Kenyan account.
+  return String(user.phone || '').replace(/[\s-]/g, '').startsWith('+254');
 }

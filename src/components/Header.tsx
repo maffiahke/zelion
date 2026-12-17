@@ -28,7 +28,7 @@ interface HeaderProps {
   onAccountModeChange: (mode: AccountMode) => void;
   activeCurrency: CurrencyCode;
   onToggleCurrency: () => void;
-  /** Real accounts are pinned to their country's currency; only guests can switch. */
+  /** Non-Kenyan real accounts stay on USD; guests and Kenyan accounts can switch. */
   currencyLocked?: boolean;
   accountCurrency?: CurrencyCode;
   /** Country flag of the account currency (KE for KES, US for USD). */
@@ -511,7 +511,8 @@ export const Header: React.FC<HeaderProps> = ({
                 <button
                   type="button"
                   onClick={onToggleCurrency}
-                  className="px-2 py-0.5 rounded border border-gray-300 dark:border-slate-700 bg-white dark:bg-[#111827] text-[11px] font-mono font-bold text-gray-900 dark:text-white"
+                  disabled={currencyLocked}
+                  className="px-2 py-0.5 rounded border border-gray-300 dark:border-slate-700 bg-white dark:bg-[#111827] text-[11px] font-mono font-bold text-gray-900 dark:text-white disabled:opacity-60"
                 >
                   {activeCurrency}
                 </button>

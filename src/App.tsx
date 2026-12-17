@@ -36,12 +36,13 @@ import {
   TransactionRecord,
   UserAccount,
 } from './types/market';
-import { currencyForAccount } from './utils/currency';
+import { isKenyanAccount } from './utils/currency';
 import { generateHistoricalCandles, playTradeSound, stepLiveCandle } from './utils/marketSim';
 import {
   loadCopyTraders,
   loadCurrency,
   loadDemoBalance,
+  loadUserCurrency,
   loadJoinedTours,
   loadMode,
   loadTheme,
@@ -52,6 +53,7 @@ import {
   saveCopyTraders,
   saveCurrency,
   saveDemoBalance,
+  saveUserCurrency,
   saveJoinedTours,
   saveMode,
   saveTheme,
@@ -109,6 +111,13 @@ function findLeaderboardTrader(
   }
   return null;
 }
+/** Account currency: USD for everyone by default; Kenyan accounts keep KES if they chose it. */
+function resolveCurrency(signedIn: UserAccount | null): CurrencyCode {
+  if (!signedIn) return loadCurrency('USD');
+  if (isKenyanAccount(signedIn) && loadUserCurrency(signedIn.id) === 'KES') return 'KES';
+  return 'USD';
+}
+
 function getRouteFromPath(): AppRoute {
   const path = window.location.pathname as AppRoute;
   return VALID_ROUTES.includes(path) ? path : '/';
@@ -128,12 +137,8 @@ export default function App() {
   const [demoBalanceUsd, setDemoBalanceUsd] = useState<number>(() =>
     loadDemoBalance(settings.demo_starting_balance)
   );
-  // The account's country decides the currency: Kenyan accounts always trade in
-  // KES, international accounts always in USD. Only guests/demo users may pick.
-  const [currency, setCurrency] = useState<CurrencyCode>(() => {
-    const signedIn = loadUser();
-    return signedIn ? currencyForAccount(signedIn) : loadCurrency(settings.default_currency);
-  });
+  // Default currency is USD for every country. Kenyan accounts may switch to KES.
+  const [currency, setCurrency] = useState<CurrencyCode>(() => resolveCurrency(loadUser()));
   const [isDark, setIsDark] = useState<boolean>(() => loadTheme() === 'dark');
 
   const [selectedPairId, setSelectedPairId] = useState<string>(pairs[0].id);
@@ -207,13 +212,13 @@ export default function App() {
     saveTheme(isDark ? 'dark' : 'light');
   }, [isDark]);
 
-  // A restored session (page reload) must land on its account currency
+  // A restored session (page reload) must land on its saved currency
   useEffect(() => {
     const signedIn = loadUser();
     if (!signedIn) return;
-    const pinned = currencyForAccount(signedIn);
-    setCurrency(pinned);
-    saveCurrency(pinned);
+    const saved = resolveCurrency(signedIn);
+    setCurrency(saved);
+    saveCurrency(saved);
   }, []);
 
   // Live-sync admin store changes (settings edits, user balance updates, bans) into the app
@@ -388,12 +393,13 @@ export default function App() {
   );
 
 
-  /** Real accounts are locked to their account currency; toggling is for demo/guest. */
+  /** Guests and Kenyan accounts can switch between USD and KES; other accounts stay on USD. */
   const toggleCurrency = () => {
-    if (user) return;
+    if (user && !isKenyanAccount(user)) return;
     const next: CurrencyCode = currency === 'KES' ? 'USD' : 'KES';
     setCurrency(next);
     saveCurrency(next);
+    if (user) saveUserCurrency(user.id, next);
   };
 
   const handleAccountModeChange = (nextMode: AccountMode) => {
@@ -900,7 +906,7 @@ export default function App() {
         onAccountModeChange={handleAccountModeChange}
         activeCurrency={currency}
         onToggleCurrency={toggleCurrency}
-        currencyLocked={Boolean(user)}
+        currencyLocked={Boolean(user) && !isKenyanAccount(user)}
         accountCurrency={currency}
         flagUrl={accountFlagUrl}
         formattedBalance={formattedSidebarBalance}
@@ -1456,8 +1462,8 @@ export default function App() {
           const finalUser = res.user;
           setUser(finalUser);
           saveUser(finalUser);
-          // Registered country pins the currency: Kenya → KES, international → USD
-          const assignedCurrency = currencyForAccount(finalUser);
+          // Default currency is USD; Kenyan accounts keep KES if they already chose it
+          const assignedCurrency = resolveCurrency(finalUser);
           setCurrency(assignedCurrency);
           saveCurrency(assignedCurrency);
           setAuthModal((prev) => ({ ...prev, open: false }));

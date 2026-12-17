@@ -9,7 +9,7 @@ import {
 export const PUBLIC_SETTINGS: PublicSettings = {
   site_name: 'ZelionFX',
   conversion_rate: 129,
-  default_currency: 'KES',
+  default_currency: 'USD',
   // USD base limits (admin-configurable); KES values are derived via conversion_rate
   min_deposit_usd: 2,
   max_deposit_usd: 800,

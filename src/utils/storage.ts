@@ -53,7 +53,7 @@ export function saveDemoBalance(val: number): void {
   } catch {}
 }
 
-export function loadCurrency(fallback: CurrencyCode = 'KES'): CurrencyCode {
+export function loadCurrency(fallback: CurrencyCode = 'USD'): CurrencyCode {
   try {
     const val = localStorage.getItem(KEYS.CURRENCY);
     return val === 'USD' || val === 'KES' ? val : fallback;
@@ -65,6 +65,22 @@ export function loadCurrency(fallback: CurrencyCode = 'KES'): CurrencyCode {
 export function saveCurrency(c: CurrencyCode): void {
   try {
     localStorage.setItem(KEYS.CURRENCY, c);
+  } catch {}
+}
+
+/** Saved currency choice for one signed-in account (only KES is stored; USD is the default). */
+export function loadUserCurrency(userId: string): CurrencyCode | null {
+  try {
+    const val = localStorage.getItem(`${KEYS.CURRENCY}_${userId}`);
+    return val === 'USD' || val === 'KES' ? val : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveUserCurrency(userId: string, c: CurrencyCode): void {
+  try {
+    localStorage.setItem(`${KEYS.CURRENCY}_${userId}`, c);
   } catch {}
 }
 
