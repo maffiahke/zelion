@@ -6,6 +6,8 @@ import {
   BarChart3,
   Check,
   CreditCard,
+  Eye,
+  EyeOff,
   Gift,
   Globe,
   KeyRound,
@@ -29,6 +31,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { AdminData, AdminLedgerTxn, AdminUserAccount } from '../types/admin';
+import { maskEmail, maskPhone } from '../../../src/utils/mask';
 import { PromoCode, PublicSettings } from '../types/market';
 import {
   deleteAdminUser,
@@ -630,6 +633,8 @@ const UsersTab: React.FC = () => {
   const [editing, setEditing] = useState<EditUserState | null>(null);
   const [adjusting, setAdjusting] = useState<AdjustState | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<AdminUserAccount | null>(null);
+  // Contact details (phone/email) are redacted on screen until an admin opts in.
+  const [revealContacts, setRevealContacts] = useState(false);
   // Receipt-only "New M-PESA balance" (does not touch any account balance)
   const [receiptBalance, setReceiptBalance] = useState<number | null>(null);
   const [receiptStart, setReceiptStart] = useState('0');
@@ -734,14 +739,26 @@ const UsersTab: React.FC = () => {
           <h1 className="text-xl font-black tracking-tight">User Management</h1>
           <p className="text-xs text-slate-500 mt-0.5">{data.users.length} registered accounts</p>
         </div>
-        <div className="relative">
-          <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search name, email, phone, code…"
-            className="h-10 w-64 pl-9 pr-3 rounded-lg bg-[#0a0f1c] border border-slate-700 text-xs text-white focus:outline-none focus:border-[#10b981]"
-          />
+        <div className="flex items-center gap-2">
+          {/* Contact details are masked by default so screens/screen-shares do not leak them. */}
+          <button
+            type="button"
+            onClick={() => setRevealContacts((v) => !v)}
+            title={revealContacts ? 'Hide phone numbers & emails' : 'Show phone numbers & emails'}
+            className="h-10 px-3 rounded-lg border border-slate-700 text-[11px] font-bold text-slate-300 hover:bg-slate-800 transition-colors flex items-center gap-1.5"
+          >
+            {revealContacts ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+            {revealContacts ? 'Hide contacts' : 'Show contacts'}
+          </button>
+          <div className="relative">
+            <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search name, email, phone, code…"
+              className="h-10 w-64 pl-9 pr-3 rounded-lg bg-[#0a0f1c] border border-slate-700 text-xs text-white focus:outline-none focus:border-[#10b981]"
+            />
+          </div>
         </div>
       </div>
 
@@ -769,7 +786,7 @@ const UsersTab: React.FC = () => {
                       <div className="min-w-0">
                         <div className="text-xs font-bold truncate max-w-[140px]">{u.username}</div>
                         <div className="text-[10px] text-slate-500 truncate max-w-[170px]">
-                          {u.phone} · {u.email}
+                          {revealContacts ? `${u.phone} · ${u.email}` : `${maskPhone(u.phone)} · ${maskEmail(u.email)}`}
                         </div>
                       </div>
                     </div>

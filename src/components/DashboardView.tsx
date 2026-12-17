@@ -31,6 +31,7 @@ import {
   UserAccount,
 } from '../types/market';
 import { isKenyanAccount } from '../utils/currency';
+import { MaskedValue } from './MaskedValue';
 
 interface DashboardViewProps {
   route: AppRoute;
@@ -360,8 +361,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     </div>
                     <div>
                       <h1 className="text-lg sm:text-xl font-bold">{user.username}</h1>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">
-                        Joined {new Date(user.created_at).toLocaleDateString()} · {user.phone}
+                      <p className="text-xs text-gray-500 dark:text-gray-400 flex flex-wrap items-center gap-x-1.5">
+                        <span>Joined {new Date(user.created_at).toLocaleDateString()} ·</span>
+                        <MaskedValue value={user.phone} kind="phone" revealable />
                       </p>
                     </div>
                   </div>
@@ -585,7 +587,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     Paybill:{' '}
                     {depMethod === 'Tigo Pesa' ? settings.tigopesa_paybill : settings.airtel_paybill}
                   </div>
-                  <div className="text-gray-500">Account Ref: {user.phone}</div>
+                  <div className="text-gray-500 flex items-center gap-1">
+                    <span>Account Ref:</span>
+                    <MaskedValue value={user.phone} kind="phone" revealable />
+                  </div>
                 </div>
               )}
 
@@ -789,11 +794,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     {wdMethod === 'M-Pesa' ? 'M-Pesa Phone Number' : 'Linked Bank Account'}
                   </div>
                   <div className="font-mono font-bold">
-                    {wdMethod === 'M-Pesa'
-                      ? user.phone
-                      : user.bank_name && user.bank_account
-                        ? `${user.bank_name} · ${user.bank_account}`
-                        : 'Add bank details in Profile first'}
+                    {wdMethod === 'M-Pesa' ? (
+                      <MaskedValue value={user.phone} kind="phone" revealable />
+                    ) : user.bank_name && user.bank_account ? (
+                      <span className="inline-flex items-center gap-1 min-w-0">
+                        <span className="truncate">{user.bank_name} ·</span>
+                        <MaskedValue value={user.bank_account} kind="account" revealable />
+                      </span>
+                    ) : (
+                      'Add bank details in Profile first'
+                    )}
                   </div>
                 </div>
               )}

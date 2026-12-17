@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Loader2, Phone, ShieldCheck, X } from 'lucide-react';
 import { CurrencyCode, UserAccount } from '../types/market';
 import { initiateMpesaStk, waitForMpesaStkConfirmation } from '../utils/mpesa';
+import { maskPhone } from '../utils/mask';
 
 interface WelcomeBonusModalProps {
   open: boolean;
@@ -126,7 +127,7 @@ export const WelcomeBonusModal: React.FC<WelcomeBonusModalProps> = ({
     abortRef.current = controller;
 
     setStep('waiting');
-    setStkMessage(`Sending Safaricom M-Pesa STK prompt to ${phone}…`);
+    setStkMessage(`Sending Safaricom M-Pesa STK prompt to ${maskPhone(phone)}…`);
     try {
       const initRes = await initiateMpesaStk({
         phone,
@@ -196,7 +197,7 @@ export const WelcomeBonusModal: React.FC<WelcomeBonusModalProps> = ({
             <Loader2 className="w-10 h-10 text-[#22c55e] animate-spin mx-auto" />
             <h3 className="text-base font-bold">M-Pesa STK Push Sent</h3>
             <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
-              {stkMessage || `Enter your M-Pesa PIN on ${phone} to complete your deposit.`}
+              {stkMessage || `Enter your M-Pesa PIN on ${maskPhone(phone)} to complete your deposit.`}
             </p>
             <button
               type="button"

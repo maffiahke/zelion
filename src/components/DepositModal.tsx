@@ -7,6 +7,7 @@ import {
   waitForMpesaStkConfirmation,
 } from '../utils/mpesa';
 import { CryptoDepositPanel } from './CryptoDepositPanel';
+import { maskPhone } from '../utils/mask';
 
 interface DepositModalProps {
   open: boolean;
@@ -172,7 +173,7 @@ export const DepositModal: React.FC<DepositModalProps> = ({
       abortRef.current = controller;
 
       setStep('pending');
-      setCustomerMessage(`Sending Safaricom MPESA STK Push to ${phone}…`);
+      setCustomerMessage(`Sending Safaricom MPESA STK Push to ${maskPhone(phone)}…`);
       try {
         const initRes = await initiateMpesaStk({
           phone,
@@ -294,7 +295,7 @@ export const DepositModal: React.FC<DepositModalProps> = ({
             </div>
             <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed">
               {customerMessage ||
-                `Check ${phone} and enter your M-Pesa PIN to confirm ${fmtLimit(amountKes)}.`}
+                `Check ${maskPhone(phone)} and enter your M-Pesa PIN to confirm ${fmtLimit(amountKes)}.`}
             </p>
             {checkoutId && (
               <div className="text-[10px] font-mono text-gray-400 break-all px-2">
