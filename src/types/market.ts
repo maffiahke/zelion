@@ -139,6 +139,9 @@ export interface ActiveTrade {
   direction: TradeDirection;
   amount: number; // in active currency
   amountKes: number;
+  /** Stake split debited at open (balance first, then bonus); replayed to the server at settlement. */
+  stakeFromBalanceKes?: number;
+  stakeFromBonusKes?: number;
   entryPrice: number;
   payoutMultiplier: number;
   startTime: number;

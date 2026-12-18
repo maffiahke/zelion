@@ -1609,6 +1609,53 @@ function registerAdminRoutes(app2) {
     }
     res.json({ ok: true });
   }));
+  app2.post("/api/trades/settle", guarded(async (req, res) => {
+    const b = req.body || {};
+    const num = (v) => typeof v === "number" && Number.isFinite(v) ? v : NaN;
+    const fromBalance = num(b.stakeFromBalanceKes);
+    const fromBonus = num(b.stakeFromBonusKes);
+    const payout = num(b.payoutKes);
+    if (!b.userId || typeof b.tradeId !== "string" || !b.tradeId || b.tradeId.length > 64 || [fromBalance, fromBonus, payout].some((n) => !Number.isFinite(n) || n < 0 || n > 1e7) || // A win pays at most the pair multiplier (~1.86x); cap well above it so a
+    // forged payload cannot mint money beyond a plausible payout.
+    payout > (fromBalance + fromBonus) * 3 + 1) {
+      res.status(400).json({ error: "Invalid trade settlement payload" });
+      return;
+    }
+    await refreshAdminState();
+    const user = await getUserFresh(b.userId);
+    if (!user) {
+      res.status(404).json({ error: "User not found" });
+      return;
+    }
+    if (user.status !== "active") {
+      res.status(403).json({ error: "Account is not active" });
+      return;
+    }
+    const settleId = `settle-${b.tradeId}`;
+    if (getAdminState().txns.some((x) => x.id === settleId)) {
+      res.json({ ok: true, duplicate: true, user: publicUser(user) });
+      return;
+    }
+    const updated = await updateUser(user.id, {
+      balance_kes: Math.max(0, Math.round(user.balance_kes - fromBalance + payout)),
+      bonus_balance_kes: Math.max(0, Math.round(user.bonus_balance_kes - fromBonus))
+    });
+    const now2 = (/* @__PURE__ */ new Date()).toISOString();
+    await insertTxn({
+      id: settleId,
+      userId: user.id,
+      username: user.username,
+      type: "adjustment",
+      method: "Trade settlement",
+      amountKes: Math.round(payout - fromBalance - fromBonus),
+      bonusKes: 0,
+      status: "completed",
+      reference: b.tradeId.slice(0, 40),
+      createdAt: now2,
+      updatedAt: now2
+    });
+    res.json({ ok: true, user: updated ? publicUser(updated) : publicUser(user) });
+  }));
   app2.patch("/api/admin/txns/:id", guarded(async (req, res) => {
     if (!authed(req)) {
       res.status(401).json({ error: "Unauthorized" });

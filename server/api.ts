@@ -298,6 +298,73 @@ export function registerAdminRoutes(app: Express): void {
     res.json({ ok: true });
   }));
 
+  // Trade settlement: apply the stake debit (balance first, then bonus — the
+  // same split the client used at open) plus any payout to the authoritative
+  // wallet. Trades used to settle only in localStorage, so the periodic
+  // server syncs overwrote every win/loss with the pre-trade balance and the
+  // trader's balance appeared never to change. Idempotent per tradeId: the
+  // ledger row written here makes a retried flush a no-op.
+  app.post('/api/trades/settle', guarded(async (req, res) => {
+    const b = (req.body || {}) as {
+      userId?: string;
+      tradeId?: string;
+      stakeFromBalanceKes?: number;
+      stakeFromBonusKes?: number;
+      payoutKes?: number;
+    };
+    const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : NaN);
+    const fromBalance = num(b.stakeFromBalanceKes);
+    const fromBonus = num(b.stakeFromBonusKes);
+    const payout = num(b.payoutKes);
+    if (
+      !b.userId ||
+      typeof b.tradeId !== 'string' ||
+      !b.tradeId ||
+      b.tradeId.length > 64 ||
+      [fromBalance, fromBonus, payout].some((n) => !Number.isFinite(n) || n < 0 || n > 10_000_000) ||
+      // A win pays at most the pair multiplier (~1.86x); cap well above it so a
+      // forged payload cannot mint money beyond a plausible payout.
+      payout > (fromBalance + fromBonus) * 3 + 1
+    ) {
+      res.status(400).json({ error: 'Invalid trade settlement payload' });
+      return;
+    }
+    await db.refreshAdminState();
+    const user = await db.getUserFresh(b.userId);
+    if (!user) {
+      res.status(404).json({ error: 'User not found' });
+      return;
+    }
+    if (user.status !== 'active') {
+      res.status(403).json({ error: 'Account is not active' });
+      return;
+    }
+    const settleId = `settle-${b.tradeId}`;
+    if (db.getAdminState().txns.some((x) => x.id === settleId)) {
+      res.json({ ok: true, duplicate: true, user: publicUser(user) });
+      return;
+    }
+    const updated = await db.updateUser(user.id, {
+      balance_kes: Math.max(0, Math.round(user.balance_kes - fromBalance + payout)),
+      bonus_balance_kes: Math.max(0, Math.round(user.bonus_balance_kes - fromBonus)),
+    });
+    const now = new Date().toISOString();
+    await db.insertTxn({
+      id: settleId,
+      userId: user.id,
+      username: user.username,
+      type: 'adjustment',
+      method: 'Trade settlement',
+      amountKes: Math.round(payout - fromBalance - fromBonus),
+      bonusKes: 0,
+      status: 'completed',
+      reference: b.tradeId.slice(0, 40),
+      createdAt: now,
+      updatedAt: now,
+    });
+    res.json({ ok: true, user: updated ? publicUser(updated) : publicUser(user) });
+  }));
+
   app.patch('/api/admin/txns/:id', guarded(async (req, res) => {
     if (!authed(req)) {
       res.status(401).json({ error: 'Unauthorized' });

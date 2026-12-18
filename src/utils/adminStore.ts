@@ -489,6 +489,94 @@ export async function saveUserProfile(
   }
 }
 
+// ---- Trade settlement sync ----
+// A settled real-money trade changes the wallet (stake out, payout in). That
+// change must reach the server: the periodic server syncs pull the
+// authoritative balance and would otherwise overwrite the local win/loss
+// within seconds, making the balance look frozen. Settlements are queued in
+// localStorage and flushed to POST /api/trades/settle; while the queue is
+// non-empty the syncs must not overwrite local balances (see App.tsx).
+export interface TradeSettlement {
+  tradeId: string;
+  userId: string;
+  stakeFromBalanceKes: number;
+  stakeFromBonusKes: number;
+  payoutKes: number;
+}
+
+const SETTLE_QUEUE_KEY = 'mp254_pending_settlements';
+
+function loadSettlementQueue(): TradeSettlement[] {
+  try {
+    const raw = localStorage.getItem(SETTLE_QUEUE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveSettlementQueue(queue: TradeSettlement[]): void {
+  try {
+    localStorage.setItem(SETTLE_QUEUE_KEY, JSON.stringify(queue.slice(0, 100)));
+  } catch {
+    // storage unavailable — the settlement still applies locally
+  }
+}
+
+export function queueTradeSettlement(entry: TradeSettlement): void {
+  const queue = loadSettlementQueue().filter((e) => e.tradeId !== entry.tradeId);
+  queue.push(entry);
+  saveSettlementQueue(queue);
+}
+
+export function hasPendingTradeSettlement(userId: string): boolean {
+  return loadSettlementQueue().some((e) => e.userId === userId);
+}
+
+/**
+ * POST every queued settlement for this user (oldest first). Returns the
+ * authoritative account from the last applied settlement, or null when
+ * nothing was flushed (offline / server error — entries stay queued).
+ */
+export async function flushTradeSettlements(userId: string): Promise<UserAccount | null> {
+  let lastUser: UserAccount | null = null;
+  for (;;) {
+    const entry = loadSettlementQueue().find((e) => e.userId === userId);
+    if (!entry) return lastUser;
+    try {
+      const res = await fetch('/api/trades/settle', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(entry),
+      });
+      if (res.status === 403 || res.status === 404) {
+        // Account gone/inactive: the settlement can never apply. Drop it so
+        // the regular sync can proceed (it will surface the suspension).
+        saveSettlementQueue(loadSettlementQueue().filter((e) => e.tradeId !== entry.tradeId));
+        continue;
+      }
+      if (!res.ok) return lastUser;
+      const data = (await res.json().catch(() => ({}))) as { user?: UserAccount };
+      saveSettlementQueue(loadSettlementQueue().filter((e) => e.tradeId !== entry.tradeId));
+      if (data.user) {
+        lastUser = data.user;
+        serverOnline = true;
+        // Keep the local admin mirror in step so its notify() cannot revert
+        // the signed-in user's balance to the pre-trade figure.
+        setAdminData((d) => ({
+          ...d,
+          users: d.users.map((u) =>
+            u.id === userId ? ({ ...u, ...data.user } as AdminUserAccount) : u
+          ),
+        }));
+      }
+    } catch {
+      return lastUser;
+    }
+  }
+}
+
 // ---- Trader auth against the server user registry ----
 export interface TraderLoginResult {
   ok: boolean;

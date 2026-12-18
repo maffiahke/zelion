@@ -63,8 +63,11 @@ import {
   saveUser,
 } from './utils/storage';
 import {
+  flushTradeSettlements,
+  hasPendingTradeSettlement,
   loadPublicSettings,
   loginUserByPhone,
+  queueTradeSettlement,
   recordLedgerTxn,
   saveUserProfile,
   subscribeAdmin,
@@ -238,10 +241,13 @@ export default function App() {
           pushToast({ kind: 'error', title: 'Account suspended', subtitle: 'Contact support for reinstatement' });
           return;
         }
+        // A trade that settled locally but whose server settlement is still
+        // queued must not be overwritten by the mirror's pre-trade balance.
+        const pendingTrade = hasPendingTradeSettlement(cur.id);
         const next = {
           ...cur,
-          balance_kes: found.balance_kes,
-          bonus_balance_kes: found.bonus_balance_kes,
+          balance_kes: pendingTrade ? cur.balance_kes : found.balance_kes,
+          bonus_balance_kes: pendingTrade ? cur.bonus_balance_kes : found.bonus_balance_kes,
           referral_balance_kes: found.referral_balance_kes,
           has_deposited: found.has_deposited,
           win_rate_override: found.win_rate_override ?? null,
@@ -284,6 +290,10 @@ export default function App() {
       const cur = loadUser();
       if (!cur) return;
       try {
+        // Push any locally settled trades first; while one is still queued
+        // the server balance is stale, so keep the local (correct) one.
+        await flushTradeSettlements(cur.id);
+        if (cancelled || hasPendingTradeSettlement(cur.id)) return;
         const res = await fetch(`/api/auth/user/${cur.id}`);
         if (!res.ok) return;
         const remote = await res.json();
@@ -324,6 +334,7 @@ export default function App() {
         // server unreachable — keep local state
       }
     };
+    void sync();
     const id = setInterval(sync, 15000);
     return () => {
       cancelled = true;
@@ -457,7 +468,10 @@ export default function App() {
         return;
       }
 
-      // Deduct stake upfront
+      // Deduct stake upfront. The balance/bonus split is remembered so the
+      // same debit can be replayed to the server when the trade settles.
+      let stakeFromBalanceKes = 0;
+      let stakeFromBonusKes = 0;
       if (isDemo) {
         const nextDemo = Math.max(0, demoBalanceUsd - stakeUsd);
         setDemoBalanceUsd(nextDemo);
@@ -467,6 +481,8 @@ export default function App() {
         const fromBal = Math.min(user.balance_kes, rem);
         rem -= fromBal;
         const fromBonus = Math.min(user.bonus_balance_kes, rem);
+        stakeFromBalanceKes = fromBal;
+        stakeFromBonusKes = fromBonus;
         const updated: UserAccount = {
           ...user,
           balance_kes: Math.max(0, user.balance_kes - fromBal),
@@ -490,6 +506,8 @@ export default function App() {
         direction,
         amount: amountInActiveCurrency,
         amountKes: stakeKes,
+        stakeFromBalanceKes,
+        stakeFromBonusKes,
         entryPrice,
         payoutMultiplier,
         startTime: Date.now(),
@@ -554,6 +572,33 @@ export default function App() {
             kind: 'loss',
             title: `Trade Closed · ${selectedPair.display_name}`,
             subtitle: `-${sym} ${amountInActiveCurrency.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+          });
+        }
+
+        // Real-money settlement must reach the server, otherwise the 15s /
+        // admin-mirror syncs restore the pre-trade balance and the win/loss
+        // appears not to move the wallet. Queued + flushed immediately;
+        // retried by the periodic sync while offline. (Demo is local-only.)
+        if (newTrade.isReal && user?.id) {
+          queueTradeSettlement({
+            tradeId,
+            userId: user.id,
+            stakeFromBalanceKes: newTrade.stakeFromBalanceKes ?? 0,
+            stakeFromBonusKes: newTrade.stakeFromBonusKes ?? 0,
+            payoutKes,
+          });
+          void flushTradeSettlements(user.id).then((settledUser) => {
+            if (!settledUser) return;
+            setUser((prev) => {
+              if (!prev) return prev;
+              const nextUser = {
+                ...prev,
+                balance_kes: settledUser.balance_kes,
+                bonus_balance_kes: settledUser.bonus_balance_kes,
+              };
+              saveUser(nextUser);
+              return nextUser;
+            });
           });
         }
 
