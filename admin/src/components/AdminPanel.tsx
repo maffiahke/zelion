@@ -34,6 +34,7 @@ import { AdminData, AdminLedgerTxn, AdminUserAccount } from '../types/admin';
 import { maskEmail, maskPhone } from '../../../src/utils/mask';
 import { PromoCode, PublicSettings } from '../types/market';
 import {
+  adminSessionActive,
   deleteAdminUser,
   fetchEmailConfigStatus,
   fetchFcmConfigStatus,
@@ -217,13 +218,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [tab, setTab] = useState<AdminTab>('overview');
   const [data, setData] = useState<AdminData>(() => getAdminData());
   const [navOpen, setNavOpen] = useState(false);
-  const [authed, setAuthed] = useState(() => {
-    try {
-      return sessionStorage.getItem('mp254_admin_session') === '1';
-    } catch {
-      return false;
-    }
-  });
+  const [authed, setAuthed] = useState(() => adminSessionActive());
 
   useEffect(() => subscribeAdmin((d) => setData(d)), []);
 

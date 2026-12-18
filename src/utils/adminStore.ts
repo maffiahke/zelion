@@ -6,39 +6,28 @@ import { buildAdminData, normalizeAdminData, normalizeSettings } from '../data/a
  * Admin data store.
  *
  * Source of truth is the server (Neon Postgres via /api/admin/*). The client keeps a
- * synchronous local mirror in localStorage so the UI renders instantly and keeps working
- * when the server/database is unreachable. Mutations apply locally first, then sync to
- * the server; a periodic poll pulls fresh server state into all open consoles.
+ * synchronous in-memory mirror so the UI renders instantly and keeps working
+ * when the server/database is unreachable. Nothing is written to browser
+ * storage (no localStorage/sessionStorage): mutations apply in memory first,
+ * then sync to the server; a periodic poll pulls fresh server state into all
+ * open consoles. State resets on page reload and is rehydrated from the server.
  */
-
-const DB_KEY = 'mp254_admin_db';
-const SESSION_KEY = 'mp254_admin_session';
-const TOKEN_KEY = 'mp254_admin_token';
 
 type Listener = (data: AdminData) => void;
 const listeners = new Set<Listener>();
 let cache: AdminData | null = null;
 let serverOnline: boolean | null = null; // null = not probed yet
 let token: string | null = null;
+let sessionActive = false;
 let bootstrapped = false;
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 
 function readToken(): string | null {
-  if (token) return token;
-  try {
-    token = sessionStorage.getItem(TOKEN_KEY);
-  } catch {
-    token = null;
-  }
   return token;
 }
 
 function persistLocal(): void {
-  try {
-    if (cache) localStorage.setItem(DB_KEY, JSON.stringify(cache));
-  } catch {
-    // storage unavailable
-  }
+  // In-memory only by design — there is no browser-storage persistence.
 }
 
 function notify(): void {
@@ -48,18 +37,8 @@ function notify(): void {
 
 export function getAdminData(): AdminData {
   if (cache) return cache;
-  try {
-    const raw = localStorage.getItem(DB_KEY);
-    if (raw) {
-      cache = normalizeAdminData(JSON.parse(raw));
-    }
-  } catch {
-    // fall through to seed
-  }
-  if (!cache) {
-    cache = buildAdminData();
-    persistLocal();
-  }
+  cache = buildAdminData();
+  persistLocal();
   void bootstrap();
   startPolling();
   return cache;
@@ -391,11 +370,7 @@ export async function testFcmConfig(): Promise<{ ok: boolean; error?: string; pr
 
 // ---- Admin session ----
 export function adminSessionActive(): boolean {
-  try {
-    return sessionStorage.getItem(SESSION_KEY) === '1';
-  } catch {
-    return false;
-  }
+  return sessionActive;
 }
 
 export async function loginAdmin(username: string, password: string): Promise<boolean> {
@@ -409,17 +384,8 @@ export async function loginAdmin(username: string, password: string): Promise<bo
       const data = (await res.json()) as { token?: string };
       if (data.token) {
         token = data.token;
-        try {
-          sessionStorage.setItem(TOKEN_KEY, token);
-        } catch {
-          // ignore
-        }
       }
-      try {
-        sessionStorage.setItem(SESSION_KEY, '1');
-      } catch {
-        // ignore
-      }
+      sessionActive = true;
       serverOnline = true;
       bootstrapped = false;
       await bootstrap(true);
@@ -432,11 +398,7 @@ export async function loginAdmin(username: string, password: string): Promise<bo
     const ok =
       username.trim().toLowerCase() === creds.username.toLowerCase() && password === creds.password;
     if (ok) {
-      try {
-        sessionStorage.setItem(SESSION_KEY, '1');
-      } catch {
-        // ignore
-      }
+      sessionActive = true;
     }
     return ok;
   }
@@ -444,12 +406,7 @@ export async function loginAdmin(username: string, password: string): Promise<bo
 
 export function logoutAdmin(): void {
   token = null;
-  try {
-    sessionStorage.removeItem(TOKEN_KEY);
-    sessionStorage.removeItem(SESSION_KEY);
-  } catch {
-    // ignore
-  }
+  sessionActive = false;
 }
 
 export function updateAdminCredentials(creds: AdminCredentials): void {
@@ -493,8 +450,8 @@ export async function saveUserProfile(
 // A settled real-money trade changes the wallet (stake out, payout in). That
 // change must reach the server: the periodic server syncs pull the
 // authoritative balance and would otherwise overwrite the local win/loss
-// within seconds, making the balance look frozen. Settlements are queued in
-// localStorage and flushed to POST /api/trades/settle; while the queue is
+// within seconds, making the balance look frozen. Settlements are queued
+// in memory and flushed to POST /api/trades/settle; while the queue is
 // non-empty the syncs must not overwrite local balances (see App.tsx).
 export interface TradeSettlement {
   tradeId: string;
@@ -504,24 +461,18 @@ export interface TradeSettlement {
   payoutKes: number;
 }
 
-const SETTLE_QUEUE_KEY = 'mp254_pending_settlements';
+// In-memory only (no localStorage): a settlement is normally flushed within
+// a second of the trade settling, and the periodic sync retries while the
+// page stays open. Closing the tab with a settlement still queued loses it,
+// and the next server sync restores the authoritative balance.
+let settlementQueue: TradeSettlement[] = [];
 
 function loadSettlementQueue(): TradeSettlement[] {
-  try {
-    const raw = localStorage.getItem(SETTLE_QUEUE_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
+  return settlementQueue;
 }
 
 function saveSettlementQueue(queue: TradeSettlement[]): void {
-  try {
-    localStorage.setItem(SETTLE_QUEUE_KEY, JSON.stringify(queue.slice(0, 100)));
-  } catch {
-    // storage unavailable — the settlement still applies locally
-  }
+  settlementQueue = queue.slice(0, 100);
 }
 
 export function queueTradeSettlement(entry: TradeSettlement): void {

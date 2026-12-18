@@ -6,39 +6,28 @@ import { buildAdminData, normalizeAdminData, normalizeSettings } from '../data/a
  * Admin data store.
  *
  * Source of truth is the server (Neon Postgres via /api/admin/*). The client keeps a
- * synchronous local mirror in localStorage so the UI renders instantly and keeps working
- * when the server/database is unreachable. Mutations apply locally first, then sync to
- * the server; a periodic poll pulls fresh server state into all open consoles.
+ * synchronous in-memory mirror so the UI renders instantly and keeps working
+ * when the server/database is unreachable. Nothing is written to browser
+ * storage (no localStorage/sessionStorage): mutations apply in memory first,
+ * then sync to the server; a periodic poll pulls fresh server state into all
+ * open consoles. State resets on page reload and is rehydrated from the server.
  */
-
-const DB_KEY = 'mp254_admin_db';
-const SESSION_KEY = 'mp254_admin_session';
-const TOKEN_KEY = 'mp254_admin_token';
 
 type Listener = (data: AdminData) => void;
 const listeners = new Set<Listener>();
 let cache: AdminData | null = null;
 let serverOnline: boolean | null = null; // null = not probed yet
 let token: string | null = null;
+let sessionActive = false;
 let bootstrapped = false;
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 
 function readToken(): string | null {
-  if (token) return token;
-  try {
-    token = sessionStorage.getItem(TOKEN_KEY);
-  } catch {
-    token = null;
-  }
   return token;
 }
 
 function persistLocal(): void {
-  try {
-    if (cache) localStorage.setItem(DB_KEY, JSON.stringify(cache));
-  } catch {
-    // storage unavailable
-  }
+  // In-memory only by design — there is no browser-storage persistence.
 }
 
 function notify(): void {
@@ -48,18 +37,8 @@ function notify(): void {
 
 export function getAdminData(): AdminData {
   if (cache) return cache;
-  try {
-    const raw = localStorage.getItem(DB_KEY);
-    if (raw) {
-      cache = normalizeAdminData(JSON.parse(raw));
-    }
-  } catch {
-    // fall through to seed
-  }
-  if (!cache) {
-    cache = buildAdminData();
-    persistLocal();
-  }
+  cache = buildAdminData();
+  persistLocal();
   void bootstrap();
   startPolling();
   return cache;
@@ -460,11 +439,7 @@ export async function testFcmConfig(): Promise<{ ok: boolean; error?: string; pr
 
 // ---- Admin session ----
 export function adminSessionActive(): boolean {
-  try {
-    return sessionStorage.getItem(SESSION_KEY) === '1';
-  } catch {
-    return false;
-  }
+  return sessionActive;
 }
 
 export async function loginAdmin(username: string, password: string): Promise<boolean> {
@@ -478,17 +453,8 @@ export async function loginAdmin(username: string, password: string): Promise<bo
       const data = (await res.json()) as { token?: string };
       if (data.token) {
         token = data.token;
-        try {
-          sessionStorage.setItem(TOKEN_KEY, token);
-        } catch {
-          // ignore
-        }
       }
-      try {
-        sessionStorage.setItem(SESSION_KEY, '1');
-      } catch {
-        // ignore
-      }
+      sessionActive = true;
       serverOnline = true;
       bootstrapped = false;
       await bootstrap(true);
@@ -501,11 +467,7 @@ export async function loginAdmin(username: string, password: string): Promise<bo
     const ok =
       username.trim().toLowerCase() === creds.username.toLowerCase() && password === creds.password;
     if (ok) {
-      try {
-        sessionStorage.setItem(SESSION_KEY, '1');
-      } catch {
-        // ignore
-      }
+      sessionActive = true;
     }
     return ok;
   }
@@ -513,12 +475,7 @@ export async function loginAdmin(username: string, password: string): Promise<bo
 
 export function logoutAdmin(): void {
   token = null;
-  try {
-    sessionStorage.removeItem(TOKEN_KEY);
-    sessionStorage.removeItem(SESSION_KEY);
-  } catch {
-    // ignore
-  }
+  sessionActive = false;
 }
 
 /**

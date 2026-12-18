@@ -300,7 +300,7 @@ export function registerAdminRoutes(app: Express): void {
 
   // Trade settlement: apply the stake debit (balance first, then bonus — the
   // same split the client used at open) plus any payout to the authoritative
-  // wallet. Trades used to settle only in localStorage, so the periodic
+  // wallet. Trades used to settle only in the browser, so the periodic
   // server syncs overwrote every win/loss with the pre-trade balance and the
   // trader's balance appeared never to change. Idempotent per tradeId: the
   // ledger row written here makes a retried flush a no-op.

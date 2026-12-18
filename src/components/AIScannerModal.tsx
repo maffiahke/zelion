@@ -27,21 +27,15 @@ const SCAN_DELAY_MS = 900;
 const sideColor = (direction: 'BUY' | 'SELL' | 'NEUTRAL') =>
   direction === 'BUY' ? '#22c55e' : direction === 'SELL' ? '#ef4444' : '#9ca3af';
 
-const SEEN_KEY = 'mp254_ai_seen_signals';
+// In-memory only (no localStorage): seen-signal timestamps reset on reload.
+let seenSignals: Record<string, number> = {};
 
 function loadSeenSignals(): Record<string, number> {
-  try {
-    const raw = localStorage.getItem(SEEN_KEY);
-    return raw ? (JSON.parse(raw) as Record<string, number>) : {};
-  } catch {
-    return {};
-  }
+  return seenSignals;
 }
 
 function saveSeenSignals(map: Record<string, number>): void {
-  try {
-    localStorage.setItem(SEEN_KEY, JSON.stringify(map));
-  } catch {}
+  seenSignals = map;
 }
 
 const FactorList: React.FC<{ factors: ScannerFactor[] }> = ({ factors }) => (

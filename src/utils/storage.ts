@@ -8,6 +8,14 @@ import {
   UserAccount,
 } from '../types/market';
 
+/**
+ * Client state is kept in memory only — deliberately no localStorage.
+ * Values live for the current page load; the server (Neon) is the source
+ * of truth for the account and balances, and everything else (demo
+ * balance, trade history, preferences) resets on reload.
+ */
+const memory = new Map<string, string>();
+
 const KEYS = {
   USER: 'mp254_user',
   DEMO_BALANCE: 'mp254_demo_usd',
@@ -22,176 +30,110 @@ const KEYS = {
 };
 
 export function loadUser(): UserAccount | null {
-  try {
-    const raw = localStorage.getItem(KEYS.USER);
-    return raw ? (JSON.parse(raw) as UserAccount) : null;
-  } catch {
-    return null;
-  }
+  const raw = memory.get(KEYS.USER);
+  return raw ? (JSON.parse(raw) as UserAccount) : null;
 }
 
 export function saveUser(user: UserAccount | null): void {
-  try {
-    if (user) localStorage.setItem(KEYS.USER, JSON.stringify(user));
-    else localStorage.removeItem(KEYS.USER);
-  } catch {}
+  if (user) memory.set(KEYS.USER, JSON.stringify(user));
+  else memory.delete(KEYS.USER);
 }
 
 export function loadDemoBalance(fallback = 1000): number {
-  try {
-    const val = localStorage.getItem(KEYS.DEMO_BALANCE);
-    const num = val ? Number(val) : NaN;
-    return Number.isFinite(num) ? num : fallback;
-  } catch {
-    return fallback;
-  }
+  const val = memory.get(KEYS.DEMO_BALANCE);
+  const num = val ? Number(val) : NaN;
+  return Number.isFinite(num) ? num : fallback;
 }
 
 export function saveDemoBalance(val: number): void {
-  try {
-    localStorage.setItem(KEYS.DEMO_BALANCE, String(val));
-  } catch {}
+  memory.set(KEYS.DEMO_BALANCE, String(val));
 }
 
 export function loadCurrency(fallback: CurrencyCode = 'USD'): CurrencyCode {
-  try {
-    const val = localStorage.getItem(KEYS.CURRENCY);
-    return val === 'USD' || val === 'KES' ? val : fallback;
-  } catch {
-    return fallback;
-  }
+  const val = memory.get(KEYS.CURRENCY);
+  return val === 'USD' || val === 'KES' ? val : fallback;
 }
 
 export function saveCurrency(c: CurrencyCode): void {
-  try {
-    localStorage.setItem(KEYS.CURRENCY, c);
-  } catch {}
+  memory.set(KEYS.CURRENCY, c);
 }
 
 /** Saved currency choice for one signed-in account (only KES is stored; USD is the default). */
 export function loadUserCurrency(userId: string): CurrencyCode | null {
-  try {
-    const val = localStorage.getItem(`${KEYS.CURRENCY}_${userId}`);
-    return val === 'USD' || val === 'KES' ? val : null;
-  } catch {
-    return null;
-  }
+  const val = memory.get(`${KEYS.CURRENCY}_${userId}`);
+  return val === 'USD' || val === 'KES' ? val : null;
 }
 
 export function saveUserCurrency(userId: string, c: CurrencyCode): void {
-  try {
-    localStorage.setItem(`${KEYS.CURRENCY}_${userId}`, c);
-  } catch {}
+  memory.set(`${KEYS.CURRENCY}_${userId}`, c);
 }
 
 export function loadMode(): AccountMode {
-  try {
-    const val = localStorage.getItem(KEYS.MODE);
-    return val === 'real' ? 'real' : 'demo';
-  } catch {
-    return 'demo';
-  }
+  const val = memory.get(KEYS.MODE);
+  return val === 'real' ? 'real' : 'demo';
 }
 
 export function saveMode(m: AccountMode): void {
-  try {
-    localStorage.setItem(KEYS.MODE, m);
-  } catch {}
+  memory.set(KEYS.MODE, m);
 }
 
 export function loadTheme(): 'dark' | 'light' {
-  try {
-    return localStorage.getItem(KEYS.THEME) === 'light' ? 'light' : 'dark';
-  } catch {
-    return 'dark';
-  }
+  return memory.get(KEYS.THEME) === 'light' ? 'light' : 'dark';
 }
 
 export function saveTheme(t: 'dark' | 'light'): void {
-  try {
-    localStorage.setItem(KEYS.THEME, t);
-  } catch {}
+  memory.set(KEYS.THEME, t);
 }
 
 export function loadTrades(): TradeRecord[] {
-  try {
-    const raw = localStorage.getItem(KEYS.TRADES);
-    return raw ? (JSON.parse(raw) as TradeRecord[]) : [];
-  } catch {
-    return [];
-  }
+  const raw = memory.get(KEYS.TRADES);
+  return raw ? (JSON.parse(raw) as TradeRecord[]) : [];
 }
 
 export function saveTrades(trades: TradeRecord[]): void {
-  try {
-    localStorage.setItem(KEYS.TRADES, JSON.stringify(trades.slice(0, 100)));
-  } catch {}
+  memory.set(KEYS.TRADES, JSON.stringify(trades.slice(0, 100)));
 }
 
 export function loadTransactions(): TransactionRecord[] {
-  try {
-    const raw = localStorage.getItem(KEYS.TXNS);
-    return raw ? (JSON.parse(raw) as TransactionRecord[]) : [];
-  } catch {
-    return [];
-  }
+  const raw = memory.get(KEYS.TXNS);
+  return raw ? (JSON.parse(raw) as TransactionRecord[]) : [];
 }
 
 export function saveTransactions(txns: TransactionRecord[]): void {
-  try {
-    localStorage.setItem(KEYS.TXNS, JSON.stringify(txns.slice(0, 100)));
-  } catch {}
+  memory.set(KEYS.TXNS, JSON.stringify(txns.slice(0, 100)));
 }
 
 export function loadTickets(): SupportTicket[] {
-  try {
-    const raw = localStorage.getItem(KEYS.TICKETS);
-    return raw ? (JSON.parse(raw) as SupportTicket[]) : [];
-  } catch {
-    return [];
-  }
+  const raw = memory.get(KEYS.TICKETS);
+  return raw ? (JSON.parse(raw) as SupportTicket[]) : [];
 }
 
 export function saveTickets(tickets: SupportTicket[]): void {
-  try {
-    localStorage.setItem(KEYS.TICKETS, JSON.stringify(tickets.slice(0, 50)));
-  } catch {}
+  memory.set(KEYS.TICKETS, JSON.stringify(tickets.slice(0, 50)));
 }
 
 export function loadJoinedTours(): string[] {
-  try {
-    const raw = localStorage.getItem(KEYS.JOINED_TOURS);
-    return raw ? (JSON.parse(raw) as string[]) : [];
-  } catch {
-    return [];
-  }
+  const raw = memory.get(KEYS.JOINED_TOURS);
+  return raw ? (JSON.parse(raw) as string[]) : [];
 }
 
 export function saveJoinedTours(ids: string[]): void {
-  try {
-    localStorage.setItem(KEYS.JOINED_TOURS, JSON.stringify(ids));
-  } catch {}
+  memory.set(KEYS.JOINED_TOURS, JSON.stringify(ids));
 }
 
 export function loadCopyTraders(): CopyTrader[] {
-  try {
-    const raw = localStorage.getItem(KEYS.COPY_TRADERS);
-    const parsed = raw ? (JSON.parse(raw) as CopyTrader[]) : [];
-    if (!Array.isArray(parsed)) return [];
-    // Subscriptions saved before success rates / verification existed get sensible defaults
-    return parsed.map((t) => ({
-      ...t,
-      successRate: typeof t.successRate === 'number' ? t.successRate : 0,
-      verified: Boolean(t.verified),
-      copiers: typeof t.copiers === 'number' ? t.copiers : 0,
-    }));
-  } catch {
-    return [];
-  }
+  const raw = memory.get(KEYS.COPY_TRADERS);
+  const parsed = raw ? (JSON.parse(raw) as CopyTrader[]) : [];
+  if (!Array.isArray(parsed)) return [];
+  // Subscriptions saved before success rates / verification existed get sensible defaults
+  return parsed.map((t) => ({
+    ...t,
+    successRate: typeof t.successRate === 'number' ? t.successRate : 0,
+    verified: Boolean(t.verified),
+    copiers: typeof t.copiers === 'number' ? t.copiers : 0,
+  }));
 }
 
 export function saveCopyTraders(traders: CopyTrader[]): void {
-  try {
-    localStorage.setItem(KEYS.COPY_TRADERS, JSON.stringify(traders.slice(0, 40)));
-  } catch {}
+  memory.set(KEYS.COPY_TRADERS, JSON.stringify(traders.slice(0, 40)));
 }
